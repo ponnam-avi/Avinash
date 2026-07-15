@@ -1,0 +1,14 @@
+# Brand-specific filter additions for dptx
+$include "../filters/default_filters.any"
+
+/0100
+{
+  /type "allow"
+  /url "/etc/cloudsettings.kernel.js/conf/dptx/settings/cloudsettings/default/contexthub"
+}
+/0101
+{
+  /type "allow"
+  /url "/conf/dptx/settings/wcm/segments.seg.js"
+}
+

@@ -1,0 +1,143 @@
+# Common filter rules (pre + post brand-specific section)
+
+/0000 { /url "/*" /type "deny" }
+
+# Deny external access to system console and CRX web application, using a regular expression
+/0001
+{
+  /type "deny"
+  /url '/(system|crx|admin)(/.*)?'
+}
+
+# allow  access to logout
+/0002 { /type "allow" /url "/system/sling/logout*" }
+
+#Allow access to content, experience fragments, and queries
+/0003
+{
+  /type "allow"
+  /url "/content/*"
+  /extension '(js|svg|css|png|jpeg|jpg|gif|jpg|woff2|html|pdf|ico|zip|webp)'
+}
+/0004
+{
+  /type "deny"
+  /url "/content/*"
+  /extension '(jsp|json)'
+}
+/0005
+{
+  /type "allow"
+  /url "/en*"
+  /extension '(js|svg|css|png|jpeg|jpg|gif|jpg|woff2|html|pdf|zip)'
+}
+/0006
+{
+  /type "allow"
+  /url "/es*"
+  /extension '(js|svg|css|png|jpeg|jpg|gif|jpg|woff2|html|pdf|zip)'
+}
+/0007
+{
+  /type "allow"
+  /url "/etc.clientlibs/*"
+  /extension '(js|svg|clientlibs|css|png|jpeg|jpg|gif|jpg|woff2|html|pdf|zip)'
+}
+/0008
+{
+  /type "allow"
+  /url "/master/*"
+  /extension '(js|svg|css|png|jpeg|jpg|gif|jpg|woff2|html|pdf|zip)'
+}
+/0009
+{
+  /type "allow"
+  /url "/graphql*"
+  /extension '(json)'
+}
+/0010
+{
+  /type "allow"
+  /url "/language-masters/*"
+  /extension '(js|svg|css|png|jpeg|jpg|gif|jpg|woff2|html|pdf|zip)'
+}
+/0011
+{
+  /type "deny"
+  /url "/content/content/*"
+}
+/0012 { /type "allow" /url "/libs/cq/personalization/*"  }  # enable personalization
+# Deny content grabbing, on all accessible pages, using regular expressions
+/0013
+{
+  /type "deny"
+  /selectors '((sys|doc)view|query|[0-9-]+)'
+  /extension '(json|xml)'
+}
+/0014
+{
+  /type "allow"
+  /url "/index.html"
+}
+/0015
+{
+  /type "allow"
+  /url "/sitemap.html"
+}
+/0016
+{
+  /type "allow"
+  /url "/apps/heartbeat/heartbeat.html"
+}
+# Deny content grabbing for /en and its subtree
+/0017
+{
+  /type "deny"
+  /url "/en*"
+  /selectors '(feed|rss|pages|languages|blueprint|infinity|tidy)'
+}
+# Deny content grabbing for /es and its subtree
+/0018
+{
+  /type "deny"
+  /url "/es*"
+  /selectors '(feed|rss|pages|languages|blueprint|infinity|tidy)'
+}
+/0019
+{
+  /type "deny"
+  /url "/en*"
+  /extension '(json|xml|feed|jsp)'
+}
+# Deny content grabbing for /es and its subtree
+/0020
+{
+  /type "deny"
+  /url "/es*"
+  /extension '(json|xml|feed|jsp)'
+}
+/0021
+{
+  /type "allow"
+  /url "/home.html"
+}
+
+# Post-brand common rules
+/0022
+{
+  /type "allow"
+  /url '/content/.*/contexthub.pagedata.json$'
+}
+/0023
+{
+  /type "allow"
+  /url "/libs/granite/csrf/token.json"
+}
+/0024
+{
+  /type "allow"
+  /path "/*"
+  /selectors '(sitemap-index|sitemap)'
+  /extension "xml"
+}
+

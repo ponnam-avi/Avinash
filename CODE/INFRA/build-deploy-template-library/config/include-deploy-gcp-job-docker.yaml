@@ -1,0 +1,109 @@
+parameters:
+- name: gcp_project_id
+  type: string
+- name: gcp_repo_project_id
+  type: string
+- name: cloud_run_job_name
+  type: string
+- name: region
+  type: string
+- name: repo_region
+  type: string
+- name: secretFileName
+  type: string
+- name: docker_repo_name
+  type: string
+- name: docker_image_name
+  type: string
+- name: is_main_branch
+  type: boolean
+- name: configDirectory
+  type: string
+- name: environment
+  type: string
+- name: ConfigVarsFunctionName
+  type: string
+
+steps:
+- script: |
+    echo
+    echo Parameters
+    echo ==========
+    echo gcp_project_id : ${{ parameters.gcp_project_id }}
+    echo gcp_repo_project_id : ${{ parameters.gcp_repo_project_id }}
+    echo cloud_run_job_name : ${{ parameters.cloud_run_job_name }}
+    echo region : ${{ parameters.region }}
+    echo repo_region : ${{ parameters.repo_region }}
+    echo secretFileName : ${{ parameters.secretFileName }}
+    echo docker_repo_name : ${{ parameters.docker_repo_name }}
+    echo docker_image_name : ${{ parameters.docker_image_name }}
+    echo is_main_branch : ${{ parameters.is_main_branch }}
+    echo configDirectory : ${{ parameters.configDirectory }}
+    echo environment : ${{ parameters.environment }}
+    echo ConfigVarsFunctionName : ${{ parameters.ConfigVarsFunctionName }}
+    echo
+  displayName: Show parameters and variables
+
+# Tag logic (same as your service)
+- bash: |
+    if [[ "${{ parameters.is_main_branch }}" == "True" ]]; then
+      DOCKER_TAG=RELEASE-$(Build.BuildId)
+    else
+      DOCKER_TAG=SNAPSHOT-$(Build.BuildId)
+    fi
+    echo "Version is $DOCKER_TAG"
+    echo "##vso[task.setvariable variable=dockerTag;isoutput=true]$DOCKER_TAG"
+  name: setVersionStep
+  displayName: 'Get Docker tag'
+
+- task: DownloadSecureFile@1
+  name: secureFileDownload
+  displayName: 'Download secure file'
+  inputs:
+    secureFile: ${{ parameters.secretFileName }}
+
+- task: Bash@3
+  displayName: 'Authenticate and Deploy Cloud Run Job'
+  inputs:
+    targetType: 'inline'
+    script: |
+      set -euo pipefail
+
+      # Auth
+      gcloud auth activate-service-account --key-file="$(secureFileDownload.secureFilePath)"
+      export GOOGLE_APPLICATION_CREDENTIALS="$(secureFileDownload.secureFilePath)"
+
+      # Config selection (dev / preprod / prod)
+      cd "${{ parameters.configDirectory }}"
+      ls -l
+
+      Environment="${{ parameters.environment }}"
+      if [ "$Environment" = "dev" ]; then
+        configName="config_vars_dev"
+      elif [ "$Environment" = "preprod" ]; then
+        configName="config_vars_preprod"
+      elif [ "$Environment" = "prod" ]; then
+        configName="config_vars_prod"
+      else
+        echo "Unknown environment: '$Environment'"
+        exit 2
+      fi
+      echo "Using config module: $configName"
+
+      # Build env var string: KEY=VAL,KEY2=VAL2
+      formatted_env_vars=$(python3 -c "import ${configName} as config; envs = config.env_variables['${{ parameters.ConfigVarsFunctionName }}']; print(','.join(f'{k}={v}' for k, v in envs.items()))")
+      echo "ENV VARS (masked output may apply): $formatted_env_vars"
+
+      # Project
+      gcloud config set project "${{ parameters.gcp_project_id }}"
+      export GCP_PROJECT_ID=$(gcloud config get-value project)
+      echo "GCP_PROJECT_ID: $GCP_PROJECT_ID"
+
+      IMAGE_URI="${{ parameters.repo_region }}-docker.pkg.dev/${{ parameters.gcp_repo_project_id }}/${{ parameters.docker_repo_name }}/${{ parameters.docker_image_name }}:$(setVersionStep.dockerTag)"
+      echo "IMAGE_URI: $IMAGE_URI"
+
+      # Deploy Cloud Run Job
+      gcloud run jobs deploy "${{ parameters.cloud_run_job_name }}" \
+        --image="$IMAGE_URI" \
+        --region="${{ parameters.region }}" \
+        --set-env-vars="$formatted_env_vars"

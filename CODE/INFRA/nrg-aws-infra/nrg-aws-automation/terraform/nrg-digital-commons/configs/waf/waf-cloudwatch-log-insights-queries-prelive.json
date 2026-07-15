@@ -1,0 +1,58 @@
+{
+    "01-total-requests-by-host": {
+        "description": "This query provides a count of total requests grouped by the Host header, helping to identify which hosts are receiving the most traffic.",
+        "query_string": "parse @message /\\{\"name\":\"[Hh]ost\",\"value\":\"(?<host>[^\"]*)\"}/\n| stats count() as request_count by host\n| sort request_count desc",
+        "log_group_names": [
+            "aws-waf-logs-digital-prelive-cloudfront-waf-acl"
+        ]
+    },
+    "02-total-requests-by-user-agent": {
+        "description": "This query provides a count of requests grouped by the User-Agent header, helping to identify which user agents are generating the most traffic.",
+        "query_string": "parse @message /\"name\":\"User-Agent\",\"value\":\"(?<user_agent>[^\"]+)\"/\n| stats count() as request_count by user_agent\n| sort request_count desc",
+        "log_group_names": [
+            "aws-waf-logs-digital-prelive-cloudfront-waf-acl"
+        ]
+    },
+    "03-total-blocked-requests-by-ip": {
+        "description": "This query provides a count of blocked requests grouped by the source IP address. It helps identify which IPs are generating the most blocked traffic.",
+        "query_string": "filter action = \"BLOCK\"\n| stats count(*) as blockedRequests by httpRequest.clientIp, terminatingRuleId\n| sort blockedRequests desc",
+        "log_group_names": [
+            "aws-waf-logs-digital-prelive-cloudfront-waf-acl"
+        ]
+    },
+    "04-blocked-requests-by-uri-path": {
+        "description": "This query allows you to investigate blocked requests for a particular URI path, helping to pinpoint issues related to specific application areas.",
+        "query_string": "filter action = \"BLOCK\" and httpRequest.uri like /specific_path/\n| fields @timestamp, httpRequest.clientIp, httpRequest.uri, terminatingRuleId\n| sort @timestamp desc",
+        "log_group_names": [
+            "aws-waf-logs-digital-prelive-cloudfront-waf-acl"
+        ]
+    },
+    "05-summarize-allowed-requests-by-ip-and-rule": {
+        "description": "This query summarizes allowed requests by IP address and waf terminating rule of legitimate traffic.",
+        "query_string": "filter action = \"ALLOW\"\n| stats count(*) as allowedRequests by httpRequest.clientIp, terminatingRuleId\n| sort allowedRequests desc",
+        "log_group_names": [
+            "aws-waf-logs-digital-prelive-cloudfront-waf-acl"
+        ]
+    },
+    "06-find-requests-from-specific-ips": {
+        "description": "This query helps identify requests from a list of specific IP addresses, aiding in threat detection and mitigation.",
+        "query_string": "filter httpRequest.clientIp in [\"34.192.240.128\", \"52.173.235.68\"]\n| fields @timestamp, httpRequest.clientIp, httpRequest.uri, terminatingRuleId, action\n| sort @timestamp desc",
+        "log_group_names": [
+            "aws-waf-logs-digital-prelive-cloudfront-waf-acl"
+        ]
+    },
+    "07-non-browser-bot-traffic-analysis": {
+        "description": "This query identifies non-browser traffic by filtering out common browser User-Agent strings, helping to detect bots and automated scripts.",
+        "query_string": "fields @timestamp, httpRequest.clientIp, httpRequest.uri, action\n| filter @message like /awswaf:managed:aws:bot-control:signal:non_browser_user_agent/\n| parse @message /\"name\":\"User-Agent\",\"value\":\"(?<user_agent>[^\"]+)\"/\n| display @timestamp, httpRequest.clientIp, httpRequest.uri, action, user_agent\n| sort @timestamp desc\n| limit 100",
+        "log_group_names": [
+            "aws-waf-logs-digital-prelive-cloudfront-waf-acl"
+        ]
+    },
+    "08-blocking-terminating-rule-stats": {
+        "description": "This query parses both ruleId and terminatingRuleId from the log message, filters out empty and default values, and generates stats grouped by both fields.",
+        "query_string": "parse @message /\"ruleId\":\"(?<terminating_rule_id>[^\"]+)\"/\n| parse @message /\"terminatingRuleId\":\"(?<terminating_rule_group>[^\"]+)\"/\n| filter rule_id != \"\" and terminating_rule_group != \"\" and terminating_rule_group != \"Default_Action\"\n| stats count(*) as request_count by terminating_rule_group, terminating_rule_id\n| sort request_count desc\n| limit 100",
+        "log_group_names": [
+            "aws-waf-logs-digital-prelive-cloudfront-waf-acl"
+        ]
+    }
+}

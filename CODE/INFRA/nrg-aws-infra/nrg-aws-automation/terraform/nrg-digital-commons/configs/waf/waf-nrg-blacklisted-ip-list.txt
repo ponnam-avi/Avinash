@@ -1,0 +1,1 @@
+# list of IPs to be blocked by digital waf

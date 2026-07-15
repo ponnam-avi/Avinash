@@ -1,0 +1,182 @@
+#
+# This is the main Apache HTTP server configuration file.  It contains the
+# configuration directives that give the server its instructions.
+# See <URL:http://httpd.apache.org/docs/2.4/> for detailed information.
+# In particular, see
+# <URL:http://httpd.apache.org/docs/2.4/mod/directives.html>
+# for a discussion of each configuration directive.
+#
+ServerRoot "/etc/httpd"
+
+# Check if author or www dispatcher
+%{ if dispatcher_type == "author" }
+# Set lock DB location for mod_dav
+DavLockDB "var/DavLock"
+%{ endif }
+
+Listen 80
+
+Include conf.modules.d/*.conf
+
+User apache
+Group apache
+
+# 'Main' server configuration
+#
+ServerAdmin root@localhost
+
+AllowEncodedSlashes On
+
+#
+# Deny access to the entirety of your server's filesystem. You must
+# explicitly permit access to web content directories in other
+# <Directory> blocks below.
+#
+<Directory />
+    AllowOverride none
+    Require all denied
+</Directory>
+
+#
+# Note that from this point forward you must specifically allow
+# particular features to be enabled - so if something's not working as
+# you might expect, make sure that you have specifically enabled it
+# below.
+#
+
+DocumentRoot "/var/www/html"
+
+RewriteEngine On
+# Check if www dispatcher & set rewrite rules for www dispatcher only
+%{ if dispatcher_type == "www" }
+### non-www to www url redirect  - START ###
+RewriteCond %%{HTTP_HOST} ^reliant.com [NC]
+RewriteRule ^(.*)$ https://www.%%{HTTP_HOST}%%{REQUEST_URI} [R=301,L]
+### non-www to www url redirect  - END ###
+
+# Mask the path, remove content if present
+RewriteCond %%{REQUEST_URI} ^/content.*\.html$
+RewriteRule ^/content/([^\/]*)/([^\/]*)/(.*)$ /$3 [NE,R=301]
+# Above removed for author instance, add on publisher instances
+%{ endif }
+
+# Rewrite rules applied to both author & www dispatcher
+#Remove the .html unless there is a selector
+RewriteCond %%{REQUEST_URI} ^/en.*/[^./]+\.html$
+RewriteRule ^/(.*).html$ https://%%{HTTP_HOST}/$1 [R=301,QSA]
+
+#Remove the .html for es unless there is a selector
+RewriteCond %%{REQUEST_URI} ^/es.*/[^./]+\.html$
+RewriteRule ^/(.*).html$ https://%%{HTTP_HOST}/$1 [R=301,QSA]
+
+
+#Re-add the .html for en before sending to publisher
+RewriteCond %%{REQUEST_URI} ^/en.*/[^./]+$
+RewriteRule ^/(.*)$ /$1.html [PT,L,QSA]
+
+# Re-add the .html to es before sending to publisher
+RewriteCond %%{REQUEST_URI} ^/es.*/[^./]+$
+RewriteRule ^/(.*)$ /$1.html [PT,L,QSA]
+
+# Check if www dispatcher & set rewrite rules for www dispatcher only
+%{ if dispatcher_type == "www" }
+#Allow caching of persistent queries
+RewriteCond %%{REQUEST_URI} ^/graphql/execute.json
+RewriteRule ^/(.*)$ /$1;.json [PT,L]
+
+# Rewrite from root to /home
+RewriteCond %%{REQUEST_URI} ^$
+RewriteRule ^$ /home.html [PT,L]
+
+# Rewrite from root slash to /home
+RewriteCond %%{REQUEST_URI} ^/$
+RewriteRule ^/$ /home.html [PT,L]
+
+# Rewrite from root index to /home
+RewriteCond %%{REQUEST_URI} ^/index.html$
+RewriteRule ^/index.html$ /home.html [PT,L]
+%{ endif }
+
+#
+# Relax access to content within /var/www.
+#
+<Directory "/var/www">
+    AllowOverride None
+    # Allow open access:
+    Require all granted
+</Directory>
+
+# Further relax access to the default document root:
+<Directory "/var/www/html">
+    Options Indexes FollowSymLinks Includes
+    AllowOverride None
+    Require all granted
+
+    <IfModule disp_apache2.c>
+        ModMimeUsePathInfo On
+        AddOutputFilter INCLUDES .html
+        SetHandler dispatcher-handler
+    </IfModule>
+</Directory>
+
+#
+# DirectoryIndex: sets the file that Apache will serve if a directory
+# is requested.
+#
+<IfModule dir_module>
+    DirectoryIndex index.html
+</IfModule>
+
+#
+# The following lines prevent .htaccess and .htpasswd files from being
+# viewed by Web clients.
+#
+<Files ".ht*">
+    Require all denied
+</Files>
+
+ErrorLog "logs/error_log"
+LogLevel warn
+
+<IfModule log_config_module>
+    LogFormat "%h %l %u %t \"%r\" %>s %b \"%%{Referer}i\" \"%%{User-Agent}i\"" combined
+    LogFormat "%h %l %u %t \"%r\" %>s %b" common
+
+    <IfModule logio_module>
+      # You need to enable mod_logio.c to use %I and %O
+      LogFormat "%h %l %u %t \"%r\" %>s %b \"%%{Referer}i\" \"%%{User-Agent}i\" %I %O" combinedio
+    </IfModule>
+    CustomLog "logs/access_log" combined
+</IfModule>
+
+<IfModule alias_module>
+    ScriptAlias /cgi-bin/ "/var/www/cgi-bin/"
+</IfModule>
+
+<Directory "/var/www/cgi-bin">
+    AllowOverride None
+    Options None
+    Require all granted
+</Directory>
+
+<IfModule mime_module>
+    #
+    # TypesConfig points to the file containing the list of mappings from
+    # filename extension to MIME-type.
+    #
+    TypesConfig /etc/mime.types
+    AddType application/x-compress .Z
+    AddType application/x-gzip .gz .tgz
+    AddType text/html .shtml
+    AddOutputFilter INCLUDES .shtml
+</IfModule>
+
+AddDefaultCharset UTF-8
+
+<IfModule mime_magic_module>
+    MIMEMagicFile conf/magic
+</IfModule>
+
+EnableSendfile on
+# Load config files in the "/etc/httpd/conf.d" directory, if any.
+IncludeOptional conf.d/*.conf

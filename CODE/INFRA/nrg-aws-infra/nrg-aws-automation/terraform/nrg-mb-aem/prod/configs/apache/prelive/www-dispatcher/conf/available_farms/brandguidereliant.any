@@ -1,0 +1,19 @@
+/brandguide-reliant
+  {
+  /clientheaders { $include "../clientheaders/default_clientheaders.any" }
+  /virtualhosts { $include "../virtualhosts/brandguidereliant_virtualhosts.any" }
+  /sessionmanagement { /directory "/var/www/html/content/.sessions" /encode "md5" /header "HTTP:authorization" /timeout "800" }
+  /vanity_urls { $include "../vanity_urls/default_vanity_urls.any" }
+  /renders { $include "../renders/default_renders.any" }
+  /filter { $include "../filters/brandguidereliant_filters.any" }
+  /cache {
+    /docroot "/var/www/html/content/brand-reliant"
+    /allowAuthorized "1"
+    /enableTTL "1"
+    /rules { $include "../cache/default_rules.any" }
+    /invalidate { $include "../cache/default_invalidate.any" }
+    /allowedClients { $include "../cache/default_invalidate_allowedClients.any" }
+  }
+  /statistics { /categories { /html { /glob "*.html" } /others { /glob "*" } } }
+  }
+

@@ -1,0 +1,104 @@
+parameters:
+- name: gcp_project_id           # This is the name of the project
+  type: string
+- name: region                   # This is the name of the region
+  type: string
+- name: secretFileName           # Docker login server ex: enterprise-chatbot
+  type: string
+- name: is_main_branch           # This is used to defined the tag of docker image
+  type: boolean
+- name: openapispecyamlpath
+  type: string
+- name: API_ID
+  type: string
+- name: backendsvcAccount
+  type: string
+steps:
+# Display parameters and variables
+- script: |
+    echo
+    echo Parameters
+    echo ==========
+    echo gcp_project_id : ${{parameters.gcp_project_id}}
+    echo secretFileName: ${{parameters.secretFileName}}
+    echo openapispecyamlpath: ${{parameters.openapispecyamlpath}}
+    echo is_main_branch: ${{parameters.is_main_branch}}
+    echo API_ID: ${{parameters.API_ID}}
+    echo region: ${{parameters.region}}
+    echo
+  displayName: Show parameters and variables
+
+
+#Downloading the secure file
+- task: DownloadSecureFile@1
+  name: secureFileDownload
+  displayName: 'Download secure file'
+  inputs:
+    secureFile: ${{ parameters.secretFileName }}
+
+
+- task: replacetokens@5
+  inputs:
+    targetFiles: '${{parameters.openapispecyamlpath}}'
+    encoding: 'auto'
+    tokenPattern: 'default'
+    writeBOM: true
+    actionOnMissing: 'warn'
+    keepToken: false
+    actionOnNoFiles: 'continue'
+    enableTransforms: false
+    enableRecursion: false
+    useLegacyPattern: false
+    enableTelemetry: true
+
+
+#The authentication and deploy to be in a single task as the login should not persists some time while running over the pipeline
+- task: Bash@3
+  displayName: 'Update API Gateway'
+  inputs:
+    targetType: 'inline'
+    script: |
+      # Activate and enforce key use
+      gcloud auth activate-service-account --key-file="$(secureFileDownload.secureFilePath)"
+      export GOOGLE_APPLICATION_CREDENTIALS="$(secureFileDownload.secureFilePath)"
+      
+      ls $(Build.SourcesDirectory)
+      OPENAPI_SPEC=${{parameters.openapispecyamlpath}}
+      cat $OPENAPI_SPEC
+      # Generate a unique API config ID
+      CONFIG_ID="${{parameters.API_ID}}-config-$(date +%Y%m%d%H%M%S)"
+      echo "Creating new API config: $CONFIG_ID"
+      gcloud config set project "${{ parameters.gcp_project_id }}"
+      export GCP_PROJECT_ID=$(gcloud config get-value project)
+      echo "GCP_PROJECT_ID: $GCP_PROJECT_ID"
+      CURRENT_SA=$(gcloud auth list --filter=status:ACTIVE --format="value(account)")
+      echo $CURRENT_SA
+      echo "Authenticated service account: $CURRENT_SA"
+      # Step 1: Create new API config
+      gcloud api-gateway api-configs create "$CONFIG_ID" \
+      --api="${{parameters.API_ID}}" \
+      --openapi-spec="$OPENAPI_SPEC" \
+      --project="${{ parameters.gcp_project_id }}" \
+      --backend-auth-service-account=${{parameters.backendsvcAccount}}
+
+
+      if [ $? -ne 0 ]; then
+        echo "Failed to create API config."
+        exit 1
+      fi
+
+      echo "API config created: $CONFIG_ID"
+
+      # Step 2: Update Gateway to use the new config
+      echo "Updating Gateway to use new config..."
+
+      gcloud api-gateway gateways update "$(GATEWAY_ID)" \
+      --api="${{parameters.API_ID}}" \
+      --api-config="$CONFIG_ID" \
+      --location="${{parameters.region}}"
+
+      if [ $? -ne 0 ]; then
+        echo "Failed to update the gateway."
+        exit 1
+      fi
+      echo "Gateway updated successfully to config: $CONFIG_ID"

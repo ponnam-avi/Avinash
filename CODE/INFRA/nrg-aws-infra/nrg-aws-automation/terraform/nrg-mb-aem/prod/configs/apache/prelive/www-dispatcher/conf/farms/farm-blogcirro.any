@@ -1,0 +1,341 @@
+  # First farm entry
+  /cirro-blog
+    {
+    /clientheaders
+      {
+      "*"
+      }
+
+    /virtualhosts
+      {
+      "*blog.cirroenergy.com"
+      }
+
+    /renders
+      {
+      /rend01
+        {
+        # Hostname or IP of the render
+        /hostname "@@publisher_fqdn@@"
+
+        # Port of the render
+        /port "4503"
+        /ipv4 "1"
+
+        # Connect timeout in milliseconds, 0 to wait indefinitely
+        # /timeout "0"
+        
+        /always-resolve "1"
+        }
+      }
+
+    /filter
+      {
+        /0000 { /url "/*" 
+        
+          /type "deny"
+        
+      }
+
+      # Deny external access to system console and CRX web application, using a regular expression
+      /0001
+        {
+		
+          /type "deny"
+		
+          /url '/(system|crx|admin)(/.*)?'
+        }
+
+      # allow  access to logout
+	
+      /0002 { /type "allow" /url "/system/sling/logout*" }
+
+	  
+        #Allow access to content, experience fragments, and queries
+        /0003
+        {
+          /type "allow"
+          /url "/content/*"
+          /extension '(js|svg|css|png|jpeg|jpg|gif|jpg|woff2|html|pdf|ico|webp)'
+        }
+        /0004
+        {
+          /type "deny"
+          /url "/content/*"
+          /extension '(jsp|json)'
+        }
+        /0005
+        {
+          /type "allow"
+          /url "/en*"
+          /extension '(js|svg|css|png|jpeg|jpg|gif|jpg|woff2|html|pdf)'
+        }
+        /0006
+        {
+          /type "allow"
+          /url "/es*"
+          /extension '(js|svg|css|png|jpeg|jpg|gif|jpg|woff2|html|pdf)'
+        }
+        /0007
+        {
+          /type "allow"
+          /url "/etc.clientlibs/*"
+          /extension '(js|svg|clientlibs|css|png|jpeg|jpg|gif|jpg|woff2|html|pdf)'
+        }
+        /0008
+        {
+          /type "allow"
+          /url "/master/*"
+          /extension '(js|svg|css|png|jpeg|jpg|gif|jpg|woff2|html|pdf)'
+        }
+        /0009
+        {
+          /type "allow"
+          /url "/graphql*"
+          /extension '(json)'
+        }
+        /0010
+        {
+          /type "allow"
+          /url "/language-masters/*"
+          /extension '(js|svg|css|png|jpeg|jpg|gif|jpg|woff2|html|pdf)'
+        }
+        /0012
+        {
+            /type "deny"
+            /url "/content/content/*"
+        }
+          /0013 { /type "allow" /url "/libs/cq/personalization/*"  }  # enable personalization
+          # Deny content grabbing, on all accessible pages, using regular expressions
+          /0014
+            {
+            /type "deny"
+            /selectors '((sys|doc)view|query|[0-9-]+)'
+            /extension '(json|xml)'
+            }
+          /0015
+            {
+            /type "allow"
+            /url "/index.html"
+            }
+          /0016
+            {
+            /type "allow"
+            /url "/sitemap.html"
+            }
+          /0017
+            {
+              /type "allow"
+              /url "/apps/heartbeat/heartbeat.html"
+            }
+          # Deny content grabbing for /en and its subtree
+          /0018
+            {
+            /type "deny"
+            /url "/en*"
+            /selectors '(feed|rss|pages|languages|blueprint|infinity|tidy)'
+            }
+          # Deny content grabbing for /es and its subtree
+          /0019
+            {
+            /type "deny"
+            /url "/es*"
+            /selectors '(feed|rss|pages|languages|blueprint|infinity|tidy)'
+            }
+          /0020
+            {
+            /type "deny"
+            /url "/en*"
+            /extension '(json|xml|feed|jsp)'
+            }
+          # Deny content grabbing for /es and its subtree
+          /0021
+            {
+            /type "deny"
+            /url "/es*"
+            /extension '(json|xml|feed|jsp)'
+            }
+          /0022
+            {
+            /type "allow"
+            /url "/home.html"
+            }
+          /0023
+          {
+          /type "allow"
+          /url "/etc/cloudsettings.kernel.js/conf/cirro-blog/settings/cloudsettings/default/contexthub"
+          }
+          /0024
+          {
+          /type "allow"
+          /url "/conf/cirro-blog/settings/wcm/segments.seg.js"
+          }
+          /0025
+          {
+            /type "allow"
+            /url '/content/.*/contexthub.pagedata.json$'
+          }
+          /0026
+          {
+            /type "allow"
+            /url "/libs/granite/csrf/token.json"
+          }
+          /0027
+          {
+            /type "allow"
+            /path "/*"
+            /selectors '(sitemap-index|sitemap)'
+            /extension "xml"
+          }
+         /0028
+         {
+            /type "allow"
+            /url "/content/cirro-blog/api/newsletter/jcr:content/subscription.json"
+         }
+
+        /0029
+        {
+            /type "allow"
+            /method "GET"
+            /extension 'json'
+            /url "/content/cirro-blog/api/enrollment/jcr:content/content.*"
+        }    
+}
+    # The cache section regulates what responses will be cached and where.
+    /cache
+      {
+      /docroot "/var/www/html/content/cirro-blog"
+      /allowAuthorized "1"
+      /enableTTL "1"
+      /rules
+        {
+        /0000
+          {
+          /glob "*"
+          /type "deny"
+          }
+        
+        /0001
+          {
+          # Allow caching of requests to /libs
+          /glob "/libs/*"
+          /type "allow"
+          }
+        /0002
+          {
+          # This contains user information
+          /glob "/libs/cq/security/userinfo.*"
+          /type "deny"
+          }
+        /0003
+          {
+          # This page contains a "Welcome, User XXX" message
+          /glob "/libs/cq/core/content/welcome.*"
+          /type "deny"
+          }
+        /0004
+           {
+           #If your application is designed to allow caching of requests to /content
+           #enable this rule after careful validation that
+           /glob "/content/*"
+           /type "allow"
+           }
+        /0005
+           {
+             #Cache for English URLs
+             /glob "/en*"
+             /type "allow"
+           }
+        /0006
+           {
+            #Cache for Spanish URLs
+            /glob "/es*"
+            /type "allow"
+           }
+            /0007
+           {
+            #Cache for master XFs
+            /glob "/master/*"
+            /type "allow"
+           }
+        /0008
+           {
+            #Cache for language master XFs
+            /glob "/etc.clientlibs/*"
+            /type "allow"
+           }
+        /0009
+           {
+            #Cache for language master XFs
+            /glob "/language-masters/*"
+            /type "allow"
+           }
+        /0010
+           {
+            /glob "*.nocache.html*"
+            /type "deny"
+           }
+        /0011
+         {
+            #Cache for Reliant Persistent Queries
+            /glob "/graphql*"
+            /type "allow"
+         }
+       } 
+
+      /invalidate
+        {
+        /0000
+          {
+          /glob "*"
+          /type "deny"
+          }
+        /0001
+          {
+          # Consider all HTML files stale after an activation.
+          /glob "*.html"
+          /type "allow"
+          }
+        /0002
+          {
+          /glob "/etc/segmentation.segment.js"
+          /type "allow"
+          }
+        /0003
+          {
+          /glob "*/analytics.sitecatalyst.js"
+          /type "allow"
+          }
+        }
+
+      /allowedClients
+        {
+          
+          /0001
+          {
+          /glob "*.*.*.*"
+          /type "allow"
+          }
+          
+        }
+      }
+
+    # The statistics sections dictates how the load should be balanced among the
+    # renders according to the media-type.
+    /statistics
+      {
+      /categories
+        {
+        /html
+          {
+          /glob "*.html"
+          }
+        /others
+          {
+          /glob "*"
+          }
+        }
+      }
+    }
+
+

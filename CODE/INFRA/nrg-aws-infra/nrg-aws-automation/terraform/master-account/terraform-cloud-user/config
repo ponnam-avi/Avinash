@@ -1,0 +1,1120 @@
+[profile master]
+output=json
+region=us-east-1
+sso_account_id=130240776165
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile nrg-audit-de]
+output=json
+region=us-east-1
+sso_account_id=934669289080
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=6b288a7f-4fa9-4209-a053-221d3f776c86
+
+[profile nrg-log-archive-de]
+output=json
+region=us-east-1
+sso_account_id=328417317333
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=287ac3e0-0ca1-4c07-a9a2-41620db714cf
+
+[profile aws-de-sandbox2]
+output=json
+region=us-east-1
+sso_account_id=535662892326
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=ad4ebad9-7045-4672-84e1-a30e255142b2
+
+[profile nrg-master]
+output = json
+region = us-east-1
+sso_account_id = 064447660393
+sso_region=us-east-1
+sso_role_name = NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=80a21a72-92eb-4c76-8e0b-7cb7b5998a38
+sso_session = default
+
+[profile aft-management]
+output=json
+region=us-east-1
+sso_account_id=972062586902
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=5d1b5873-9f96-4305-8507-24c1bddd9bc4
+
+[profile nrg-audit]
+output=json
+region=us-east-1
+sso_account_id=769962010353
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=45c34047-da0c-4372-8581-c2999ea8a6bc
+
+[profile nrg-cni-dev]
+output=json
+region=us-east-1
+sso_account_id=304290274547
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=de7afc0e-d3be-415d-bc2b-7ee87000cb34
+
+[profile nrg-cni-prod]
+output=json
+region=us-east-1
+sso_account_id=093770558507
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=9d769ba9-3198-4cfb-b431-040cd37eff76
+
+[profile nrg-cni-stage]
+output=json
+region=us-east-1
+sso_account_id=800960598020
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=d59a4185-1e44-4b81-85d9-4549fa9f46b7
+
+[profile nrg-ee-dev]
+output=json
+region=us-east-1
+sso_account_id=516766560851
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=ab0683cd-b842-4592-ac60-d7e189197abc
+
+[profile nrg-ee-prod]
+output=json
+region=us-east-1
+sso_account_id=256785994672
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=6f6adf89-2d71-4148-9a9c-aa6300582392
+
+[profile nrg-ee-stage]
+output=json
+region=us-east-1
+sso_account_id=193192731455
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=fa9c8702-e6b9-4004-92fc-b2a48eeb3388
+
+[profile nrg-gmd-dev]
+output=json
+region=us-east-1
+sso_account_id=334511024431
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=9e7e089e-2548-4120-87fb-bb5821881405
+
+[profile nrg-identity]
+output=json
+region=us-east-1
+sso_account_id=554569679915
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=778420de-1ef1-458d-9e12-7bcf720f2250
+
+[profile nrg-log-archive]
+output=json
+region=us-east-1
+sso_account_id=095335634914
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=1e33aa58-18ad-433c-ad0d-c0d05b2ec8ea
+
+[profile nrg-nei-dev]
+output=json
+region=us-east-1
+sso_account_id=869161966180
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=2cb33f14-bc9b-4e57-a85f-f90f9cba8c28
+
+[profile nrg-nei-prod]
+output=json
+region=us-east-1
+sso_account_id=668134750218
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=5e7ed673-66a7-4de0-8eeb-eab0a60660af
+
+[profile nrg-nei-sandbox]
+output=json
+region=us-east-1
+sso_account_id=626528079077
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=abf42085-98a2-4ae7-8055-a0a64b6910f9
+
+[profile nrg-nei-stage]
+output=json
+region=us-east-1
+sso_account_id=630148108362
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=8c6f9fcb-903e-4367-92c0-ed1139bd9c88
+
+[profile nrg-ccoe-governance]
+output=json
+region=us-east-1
+sso_account_id=270022030881
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=42dee1df-7da5-4488-831d-14d6f4ecdfdf
+
+[profile nrg-datalake-dev]
+output=json
+region=us-east-1
+sso_account_id=125501863445
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=6499507b-9116-4f78-96b1-2da11b734ca0
+
+[profile nrg-datalake-prod]
+output=json
+region=us-east-1
+sso_account_id=558224281434
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=89ae31c9-72bb-4d8b-946d-2be33d47d816
+
+[profile nrg-datalake-sandbox]
+output=json
+region=us-east-1
+sso_account_id=688747297709
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=892b72bd-d596-4ae8-96df-2efe6276cb5b
+
+[profile nrg-datalake-stage]
+output=json
+region=us-east-1
+sso_account_id=330491591159
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=5fca47c9-e9f9-4505-acbc-7d67b78caf39
+
+[profile nrg-dev]
+output=json
+region=us-east-1
+sso_account_id=637526694717
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=be3476bb-9751-4d08-900b-4644a550e709
+
+[profile nrg-prelive] 
+sso_account_id=388794519493
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-prod]
+output=json
+region=us-east-1
+sso_account_id=696972039301
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=c0021427-bb1b-44b5-aa47-d471a11f51da
+
+[profile nrg-sandbox]
+output=json
+region=us-east-1
+sso_account_id=584304440172
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=0c30f951-2842-4e4a-bb2b-8024925e2468
+
+[profile nrg-sap-finance]
+output=json
+region=us-east-1
+sso_account_id=626199284241
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=6344ae50-3431-4f6c-a195-e6100f91b05b
+
+[profile nrg-shared-network]
+output=json
+region=us-east-1
+sso_account_id=957172867324
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=d8c79cd3-bdbc-4d4d-a7c7-85e37a7d97c7
+
+[profile nrg-stage]
+output=json
+region=us-east-1
+sso_account_id=225754802699
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=9a66cd97-8275-4d2a-a1b9-829b25960a25
+
+[profile nrg-virtualdesktop-dr]
+output=json
+region=us-east-1
+sso_account_id=787205648225
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=3e1caa0c-368d-4017-9b78-69e23c503123
+
+[profile nrg-reliant-dev]
+output=json
+region=us-east-1
+sso_account_id=238455410366
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=e5638e5a-4038-4b11-b0da-7b80bfb9443e
+
+[profile nrg-reliant-prelive]
+output=json
+region=us-east-1
+sso_account_id=906035210033
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=3a81fb3a-3cd7-487f-9f72-28370b861852
+
+[profile nrg-reliant-prod]
+output=json
+region=us-east-1
+sso_account_id=712690437286
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=349b6c91-7998-45c4-b4b1-8e5261f74d3a
+
+[profile nrg-reliant-sandbox]
+output=json
+region=us-east-1
+sso_account_id=750089980934
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=b4aaf809-53db-4556-a858-2ee43e77b32c
+
+[profile nrg-reliant-stage]
+output=json
+region=us-east-1
+sso_account_id=954395512151
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=f2d51ff5-9e70-404e-a0e9-e8facecbb604
+
+[profile aws-de-sandbox]
+output=json
+region=us-east-1
+sso_account_id=229218735471
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=95fb4c64-cfd6-4361-9374-f4aa62458d3c
+
+[profile audit]
+output=json
+region=us-east-1
+sso_account_id=769962010353
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=6fdd0420-a627-4543-ab29-3caa26dfb1db
+
+[profile cni-dev]
+output=json
+region=us-east-1
+sso_account_id=304290274547
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=6ea63278-edcb-45c6-ad78-43f4044bfab6
+
+[profile cni-prod]
+output=json
+region=us-east-1
+sso_account_id=093770558507
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=cbd6db94-b6ce-44c8-ae17-4085e7b70381
+
+[profile cni-stage]
+output=json
+region=us-east-1
+sso_account_id=800960598020
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=01ac3f9f-7316-482f-8263-bdd5d0eb53e0
+
+[profile ee-dev]
+output=json
+region=us-east-1
+sso_account_id=516766560851
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=c0873f9c-203d-4d2e-87e0-57b15f4157b0
+
+[profile ee-prod]
+output=json
+region=us-east-1
+sso_account_id=256785994672
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=6756805c-f2b8-4ce5-9b8e-d5e9d9e28f3e
+
+[profile ee-stage]
+output=json
+region=us-east-1
+sso_account_id=193192731455
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=ea727890-3f64-4c92-91df-4ac63c5cd2c3
+
+[profile gmd-dev]
+output=json
+region=us-east-1
+sso_account_id=334511024431
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=6f57abe3-bcdd-452a-a5e1-029359f8ec4f
+
+[profile identity]
+output=json
+region=us-east-1
+sso_account_id=554569679915
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=40bcab6d-c9d9-4d2d-9c84-b6fcc2b39a10
+
+[profile Logarchive]
+output=json
+region=us-east-1
+sso_account_id=095335634914
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=e51fb681-a1d0-487d-8588-b1dcdce2400b
+
+[profile nei-dev]
+output=json
+region=us-east-1
+sso_account_id=869161966180
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=4ad4cefa-4fa9-4c3f-8b86-73650c7d1fc0
+
+[profile nei-prod]
+output=json
+region=us-east-1
+sso_account_id=668134750218
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=d8c845cb-8470-4a7a-989d-b7a44d8c69cb
+
+[profile nei-sandbox]
+output=json
+region=us-east-1
+sso_account_id=626528079077
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=3a5f3222-a316-4736-9ea3-8f543fe5abb7
+
+[profile nei-stage]
+output=json
+region=us-east-1
+sso_account_id=630148108362
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=245b7272-e671-4e06-adf4-e66e15f31987
+
+[profile nrg-vdi-dr]
+output=json
+region=us-east-1
+sso_account_id=065446123564
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=bf5a81f9-8ffd-46fb-997d-eb7ab1287546
+
+[profile reliant-dev]
+output=json
+region=us-east-1
+sso_account_id=238455410366
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=8cfc0c9a-fb6f-405e-bf6c-079a7e3e344f
+
+[profile reliant-prelive]
+output=json
+region=us-east-1
+sso_account_id=906035210033
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=d9d9f294-45fd-4c4a-bb0f-fec45fdb6c97
+
+[profile reliant-prod]
+output=json
+region=us-east-1
+sso_account_id=712690437286
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=f89f50be-f923-4b05-b51c-8c88183ddbb8
+
+[profile reliant-sandbox]
+output=json
+region=us-east-1
+sso_account_id=750089980934
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=9246122b-1bb3-4a22-af46-da51ef81b244
+
+[profile reliant-stage]
+output=json
+region=us-east-1
+sso_account_id=954395512151
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+toolkit_artifact_guid=68938add-5348-405e-9bc2-c515eb294023[profile nrg-master]
+
+[profile nrg-janis-dev]
+output=json
+region=us-east-1
+sso_account_id=660325884560
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+
+[profile dehq-dev]
+output=json
+region=us-east-1
+sso_account_id=883240998200
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile dehq-stage]
+output=json
+region=us-east-1
+sso_account_id=130766781326
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile dehq-prod]
+output=json
+region=us-east-1
+sso_account_id=746885600131
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile ne-retail-dev]
+output=json
+region=us-east-1
+sso_account_id=389410116134
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile ne-retail-stage]
+output=json
+region=us-east-1
+sso_account_id=709159888633
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile ne-retail-prod]
+output=json
+region=us-east-1
+sso_account_id=115460861271
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile nrg-archive]
+output=json
+region=us-east-1
+sso_account_id=491492812201
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile nrg-de-dc-dev]
+output=json
+region=us-east-1
+sso_account_id=411441956033
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile nrg-de-dc-prod]
+output=json
+region=us-east-1
+sso_account_id=883476370907
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile nrg-core-identity]
+output=json
+region=us-east-1
+sso_account_id=516897679176
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile homeprotection-dev]
+output=json
+region=us-east-1
+sso_account_id=490244157609
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile homeprotection-stage]
+output=json
+region=us-east-1
+sso_account_id=729259867350
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile homeprotection-prod]
+output=json
+region=us-east-1
+sso_account_id=484809419074
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile cirro-dev]
+output=json
+region=us-east-1
+sso_account_id=047901002920
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile cirro-stage]
+output=json
+region=us-east-1
+sso_account_id=497209482968
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile cirro-prod]
+output=json
+region=us-east-1
+sso_account_id=538625742682
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+
+[profile de-canada-dev] 
+sso_account_id=193241385549
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile de-canada-stage] 
+sso_account_id=988316026609
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile de-canada-prelive] 
+sso_account_id=576696469393
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile de-canada-prod] 
+sso_account_id=512713925502
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+
+[profile nrg-ccr-dev] 
+sso_account_id=631825484016
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-ccr-stage] 
+sso_account_id=013386291780
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-ccr-prod] 
+sso_account_id=816353946394
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-shared-tooling-dev] 
+sso_account_id=683617076577
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-shared-tooling-prod] 
+sso_account_id=093085101558
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile gme-dev]
+sso_account_id=265357431303
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile gme-stage]
+sso_account_id=520547606145
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile gme-prod]
+sso_account_id=378089717335
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile gme-prelive]
+sso_account_id=627895539472
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile de-dev]
+sso_account_id=555145400920
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile de-stage]
+sso_account_id=262262043861
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile de-prelive]
+sso_account_id=834019731457
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile de-prod]
+sso_account_id=623893955691
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-pci-dev]
+sso_account_id=132995725112
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-pci-stage]
+sso_account_id=014981965549
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-pci-prelive]
+sso_account_id=273221498527
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-pci-prod]
+sso_account_id=523045131764
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-datalake-tools-dev]
+sso_account_id=883342541022
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-datalake-tools-prod]
+sso_account_id=680359174418
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-aem-sandbox]
+sso_account_id=959756808972
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile cloudops-testing]
+sso_account_id=048010989249
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile cloudops-testing-spoke]
+sso_account_id=428915472314
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-ccoe-sandbox]
+sso_account_id=672768401590
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-east-dev]
+sso_account_id=993641892324
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-east-stage]
+sso_account_id=995485478168
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-east-prelive]
+sso_account_id=093917372856
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+[profile nrg-east-prod]
+sso_account_id=329470834093
+sso_start_url=https://nrgdigital.awsapps.com/start#/
+sso_role_name=NRG-Administrator-Role
+sso_region=us-east-1
+region=us-east-1
+output=json
+
+
+[profile codepipeline-dehq-brokerapi]
+output=json
+region=us-east-1
+sso_account_id=029088704968
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile de-hess-prod]
+output=json
+region=us-east-1
+sso-account_id=637217324376
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile devtest-de-digital]
+output=json
+region=us-east-1
+sso_account_id=314133538955
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile dev-test-dehq-brokerapi]
+output=json
+region=us-east-1
+sso_account_id=588152590930
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile na-coreservices]
+output=json
+region=us-east-1
+sso_account_id=062160495254
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile na-networkservices-prod]
+output=json
+region=us-east-1
+sso_account_id=046794939989
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile  nrg-business-appdev]
+output=json
+region=us-east-1
+sso_account_id=017232460287
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile  dev-alberta-oam]
+output=json
+region=us-east-1
+sso_account_id=618135416362
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile  nrg-reliant-digital]
+output=json
+region=us-east-1
+sso_account_id=413383542235
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile  nrg-retail-analytics]
+output=json
+region=us-east-1
+sso_account_id=040341551200
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile  nrg-retail-solar-dev]
+output=json
+region=us-east-1
+sso_account_id=041144007849
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile  nrg-management]
+output=json
+region=us-east-1
+sso_account_id=511401002636
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile  nrg-security]
+output=json
+region=us-east-1
+sso_account_id=643821092485
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile  preprod-de-digital]
+output=json
+region=us-east-1
+sso_account_id=478349164252
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile  preprod-dehq-brokerapi]
+output=json
+region=us-east-1
+sso_account_id=224622384650
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile  prod-alberta-oam]
+output=json
+region=us-east-1
+sso_account_id=842386384324
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile  prod-de-digital]
+output=json
+region=us-east-1
+sso_account_id=011337023230
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile  prod-de-digital-legacy]
+output=json
+region=us-east-1
+sso_account_id=457289674159
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile  test-alberta-oam]
+output=json
+region=us-east-1
+sso_account_id=344593649500
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+
+[profile   de-datalake-prod ]
+output=json
+region=us-east-1
+sso_account_id=426235489678
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile   prod-dehq-brokerapi ]
+output=json
+region=us-east-1
+sso_account_id=808872007112
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+
+[profile   nrg-ccoe-sandbox1 ]
+output=json
+region=us-east-1
+sso_account_id=199404539977
+sso_region=us-east-1
+sso_role_name=NRG-Administrator-Role
+sso_start_url=https://d-9067692260.awsapps.com/start#/
+toolkit_artifact_guid=46b57b35-db0f-4908-9636-6aa08e3d65c7
+[sso-session default]
+sso_start_url = https://nrgdigital.awsapps.com/start#/
+sso_region = us-east-1
+sso_registration_scopes = sso:account:access

@@ -1,0 +1,34 @@
+		### non-www to www url redirect  - START ###
+        RewriteCond %{HTTP_HOST} ^reliant.com [NC]
+        RewriteRule ^(.*)$ https://www.%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+        ### non-www to www url redirect  - END ###
+        
+        RewriteCond %{REQUEST_URI} ^/en.html$
+        RewriteRule ^/en.html$ /en/residential/electricity.html [PT,L]
+ 
+        RewriteCond %{REQUEST_URI} ^/en/residential$
+        RewriteRule ^/en/residential$  /en/residential/electricity.html [PT,L]
+ 
+        RewriteCond %{REQUEST_URI} ^/en/residential/$
+        RewriteRule ^/en/residential/$  /en/residential/electricity.html [PT,L]
+ 
+        RewriteCond %{REQUEST_URI} ^/en/$
+        RewriteRule ^/en/$  /en/residential/electricity.html [PT,L]
+ 
+        RewriteCond %{REQUEST_URI} ^/en$
+        RewriteRule ^/en$  /en/residential/electricity.html [PT,L]
+ 
+        RewriteCond %{REQUEST_URI} ^/es.html$
+        RewriteRule ^/es.html$ /es/residential/electricity.html [PT,L]
+ 
+        RewriteCond %{REQUEST_URI} ^/es/residential$
+        RewriteRule ^/es/residential$  /es/residential/electricity.html [PT,L]
+ 
+        RewriteCond %{REQUEST_URI} ^/es/residential/$
+        RewriteRule ^/es/residential/$  /es/residential/electricity.html [PT,L]
+ 
+        RewriteCond %{REQUEST_URI} ^/es/$
+        RewriteRule ^/es/$  /es/residential/electricity.html [PT,L]
+ 
+        RewriteCond %{REQUEST_URI} ^/es$
+        RewriteRule ^/es$  /es/residential/electricity.html [PT,L]

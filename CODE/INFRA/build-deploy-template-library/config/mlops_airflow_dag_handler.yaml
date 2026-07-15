@@ -1,0 +1,243 @@
+# This file contains the logic for managing Airflow DAGs and pipeline stages.
+
+# The `AIRFLOW_DAG_NAMES` variable is a list of objects that represent the names of the DAGs,
+# and their associated folders. Each object in the list has two properties:
+# - `dag_name`: The name of the DAG.
+# - `code_path`: The folder path containg the code associated with the DAG.
+
+# The pipeline stage defined in this file consists of two jobs:
+# 1. Posting a Pull Request comment: Comment on a Pull Request with the names of the DAGs (`dag_names`) that contain code changes and need to be tested.
+# 2. Handleling Airflow DAGs: For each DAG in the `AIRFLOW_DAG_NAMES` list, check if there are any code changes in the associated `code_paths`.
+#
+# Example:
+# - stage: AirflowTest
+#   displayName: "Airflow run DAGs"
+#   jobs:
+#   - template: mlops/airflow_testing.yaml@TemplateRepository
+#     parameters:
+#       LOG_LEVEL: INFO
+#       UNITTESTS: NO # If the developer desires to skip the check of
+#       AIRFLOW_DAG_NAMES:
+#       - dag_name: databricks-${{ variables.project }}-integration-unittest-A
+#         code_paths:
+#           - code_folder_A
+#       - dag_name: databricks-${{ variables.project }}-integration-unittest-B
+#         code_paths:
+#           - code_folder_B
+
+---
+
+parameters:
+  - name: UNITTESTS
+    type: string
+    default: YES
+  - name: AIRFLOW_DAG_NAMES
+    type: object
+  - name: LOG_LEVEL
+    type: string
+    default: INFO
+
+jobs:
+  - job: CompareEventFilesToUnittest
+    displayName: "Compare Event Files to their unittest"
+    condition: eq('${{ parameters.UNITTESTS }}', 'YES')
+    steps:
+      - checkout: self
+        persistCredentials: true
+
+      - script: |
+          set -e
+          pip install nrg-orchestration --extra-index-url $PYPI_URL
+        displayName: "Install requirements"
+        env:
+          PYPI_URL: https://eda-artifact-feed:$(System.AccessToken)@pkgs.dev.azure.com/digital-it-apps/5673783d-474f-454b-8125-07d4db66ffe2/_packaging/eda-artifact-feed/pypi/simple/
+
+      - script: |
+          set -e
+          echo "check events folder"
+          export COMMENT_MSG="$(check_events 2>&1 | awk '/raise / {getline; msg=$0} END {print msg}' | sed -E "s/^[[:space:]]*//")"; echo $COMMENT_MSG
+          if [ ! -z "$COMMENT_MSG" ]; then
+            if [ ! -z "$SYSTEM_PULLREQUEST_PULLREQUESTID" ]; then
+              pip install nrg-ado --extra-index-url "$PYPI_URL"
+              post_pr_comment
+            else
+              echo "check_events: FAILED. $COMMENT_MSG"
+              echo "##vso[task.setvariable variable=CHECK_EVENTS_MSG;isOutput=true]$COMMENT_MSG"
+              exit 1
+            fi
+          else
+            echo "check_events: SUCCESSFUL. All production scheduled scripts have a unit test."
+          fi
+        env:
+          PYPI_URL: https://eda-artifact-feed:$(System.AccessToken)@pkgs.dev.azure.com/digital-it-apps/5673783d-474f-454b-8125-07d4db66ffe2/_packaging/eda-artifact-feed/pypi/simple/
+          ADO_TOKEN: $(System.AccessToken)
+          SYSTEM_COLLECTIONURI: $(System.CollectionUri)
+          SYSTEM_TEAMPROJECT: $(System.TeamProject)
+          SYSTEM_TEAMPROJECTID: $(System.TeamProjectId)
+          BUILD_SOURCESDIRECTORY: $(Build.SourcesDirectory)
+          BUILD_REPOSITORY_ID: $(Build.Repository.Id)
+          SYSTEM_PULLREQUEST_PULLREQUESTID: $(System.Pullrequest.PullrequestId)
+          BUILD_BUILDID: $(Build.BuildId)
+          BUILD_SOURCEVERSION: $(Build.SourceVersion)
+          COMMENT_MSG: $(CHECK_EVENTS_MSG)
+
+        displayName: "Check events"
+        workingDirectory: $(Build.SourcesDirectory)
+
+  # --- 4
+
+  - job: RunPRTests
+    displayName: "Run GCP Airflow DAGs"
+    timeoutInMinutes: 1440 # 24 hours
+    steps:
+      - checkout: self
+        persistCredentials: true
+
+      - template: include-gcp-sdk-setup.yml
+        parameters:
+          ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+            gcp_project_id: $(GCP_PROJECT_ID_STAGE)
+            secretFileName: $(SECRET_FILE_NAME_STAGE)
+          ${{ elseif eq(variables['Build.SourceBranch'], 'refs/tags/stage') }}:
+            gcp_project_id: $(GCP_PROJECT_ID_STAGE)
+            secretFileName: $(SECRET_FILE_NAME_STAGE)
+          ${{ elseif eq(variables['Build.SourceBranchName'], 'main') }}:
+            gcp_project_id: $(GCP_PROJECT_ID_PROD)
+            secretFileName: $(SECRET_FILE_NAME_PROD)
+          ${{ elseif eq(variables['Build.SourceBranchName'], 'prod') }}:
+            gcp_project_id: $(GCP_PROJECT_ID_PROD)
+            secretFileName: $(SECRET_FILE_NAME_PROD)
+          ${{ else }}:
+            gcp_project_id: $(GCP_PROJECT_ID_DEV)
+            secretFileName: $(SECRET_FILE_NAME_DEV)
+
+      - script: |
+          pip install -U nrg-orchestration nrg-ado databricks-sdk --extra-index-url $PYPI_URL
+        env:
+          PYPI_URL: https://eda-artifact-feed:$(System.AccessToken)@pkgs.dev.azure.com/digital-it-apps/5673783d-474f-454b-8125-07d4db66ffe2/_packaging/eda-artifact-feed/pypi/simple/
+          ADO_TOKEN: $(System.AccessToken)
+          SYSTEM_COLLECTIONURI: $(System.CollectionUri)
+          SYSTEM_TEAMPROJECT: $(System.TeamProject)
+          SYSTEM_TEAMPROJECTID: $(System.TeamProjectId)
+          BUILD_SOURCESDIRECTORY: $(Build.SourcesDirectory)
+          BUILD_REPOSITORY_ID: $(Build.Repository.Id)
+          SYSTEM_PULLREQUEST_PULLREQUESTID: $(System.Pullrequest.PullrequestId)
+          BUILD_BUILDID: $(Build.BuildId)
+          BUILD_SOURCEVERSION: $(Build.SourceVersion)
+        workingDirectory: $(Build.SourcesDirectory)
+        displayName: "Install Packages"
+
+      - bash: |
+          set -e
+          echo "Source branch name: $(Build.SourceBranchName)"
+          echo "Build reason: $(Build.Reason)"
+
+          # 1. Determine the diff target and GCP Project based on the build context
+          DIFF_TARGET=""
+          GCP_PROJECT_ID_TO_USE=""
+          DATABRICKS_WAREHOUSE_ID=""
+
+          if [[ "$(Build.Reason)" == "PullRequest" ]]; then
+            echo "Build triggered by a Pull Request."
+            TARGET_BRANCH_NAME="$(System.PullRequest.TargetBranch)"
+
+            # Format as 'origin/branch' for diffing
+            DIFF_TARGET="origin/${TARGET_BRANCH_NAME#refs/heads/}"
+
+            # Fetch the target branch to ensure it's available to diff against
+            git fetch origin ${TARGET_BRANCH_NAME#refs/heads/} --depth=1
+            GCP_PROJECT_ID_TO_USE="$(GCP_PROJECT_ID_STAGE)"
+            DATABRICKS_WAREHOUSE_ID="b267131bb4694d52"
+            echo "Changes will be deployed to STAGE environment."
+
+          elif [[ "$(Build.SourceBranchName)" == "main"
+               || "$(Build.SourceBranchName)" == "prod" ]]; then
+            echo "Build triggered by a push to a protected branch: $(Build.SourceBranchName)."
+            # Diff against the previous commit. Assumes single commit pushes or squash merges.
+            DIFF_TARGET="HEAD~"
+            GCP_PROJECT_ID_TO_USE="$(GCP_PROJECT_ID_PROD)"
+            echo "Changes will be deployed to PRODUCTION environment."
+
+          else
+            echo "Build triggered by a push to a feature branch or tag: $(Build.SourceBranchName)."
+            # For feature branches, compare against the main branch to see all changes.
+            DIFF_TARGET="HEAD~"
+            # Fetch the target branch to ensure it's available to diff against
+            git fetch origin main --depth=1
+            GCP_PROJECT_ID_TO_USE="$(GCP_PROJECT_ID_DEV)"
+            DATABRICKS_WAREHOUSE_ID="b4a5e98f6e8b80fc"
+            echo "Changes will be deployed to DEVELOPMENT environment."
+          fi
+
+          # 2. Calculate the list of changed files
+          # We are interested in .py, .yaml, and .toml files.
+          # The `|| true` prevents the script from failing if git diff returns no files.
+          GIT_DIFF_FILES=$(git diff --name-only "${DIFF_TARGET}" | grep -E '\.(py|yaml|toml)$' || true)
+
+          # 3. Log the changed files and set output variables
+          if [[ -z "$GIT_DIFF_FILES" ]]; then
+            echo "No relevant file changes detected."
+          else
+            echo "Detected changed files:"
+            # Use sed to indent for readability in logs
+            echo "${GIT_DIFF_FILES}" | sed 's/^/  - /'
+          fi
+
+          # Convert newlines to %0A for multiline Azure DevOps variables
+          GIT_DIFF_FILES_FOR_VAR="${GIT_DIFF_FILES//$'\n'/'%0A'}"
+
+          echo "##vso[task.setvariable variable=Files;isOutput=true]${GIT_DIFF_FILES_FOR_VAR}"
+
+          echo "##vso[task.setvariable variable=GCP_PROJECT_ID;isOutput=true]${GCP_PROJECT_ID_TO_USE}"
+          echo "Set output variable GCP_PROJECT_ID to: ${GCP_PROJECT_ID_TO_USE}"
+
+          echo "##vso[task.setvariable variable=DATABRICKS_WAREHOUSE_ID;isOutput=true]${DATABRICKS_WAREHOUSE_ID}"
+
+          echo "Set output variable DATABRICKS_WAREHOUSE_ID to: ${DATABRICKS_WAREHOUSE_ID}"
+        name: GitDiffAndTargetEnv # This name is used to reference output variables
+        displayName: "Git Diff Files and Target Environment" # Display name for the task
+
+
+      # Create DAG_RUN_CONF output as string that contains a json document
+
+      - script: |
+          export GOOGLE_APPLICATION_CREDENTIALS=$(secureFileDownload.secureFilePath)
+          gcloud config set project $(GitDiffAndTargetEnv.GCP_PROJECT_ID)
+          
+          echo "--- ENVIRONMENT ---"
+          echo "environment setup"
+          echo "BUILD_REPOSITORY_NAME=$BUILD_REPOSITORY_NAME"
+          echo "BUILD_REPOSITORY_ID=$BUILD_REPOSITORY_ID"
+          echo "BUILD_PULLREQUEST_PULLREQUESTID=$SYSTEM_PULLREQUEST_PULLREQUESTID"
+          echo ""
+          echo "CLOUD_ENV=$CLOUD_ENV"
+          echo "GCP_PROJECT_ID=$GCP_PROJECT_ID"
+          echo ""
+          echo "DATABRICKS_WAREHOUSE_ID=$DATABRICKS_WAREHOUSE_ID"
+          
+          export DATABRICKS_HOST=$(gcloud secrets versions access latest --secret=secret-databricks-jobs-token --project=$GCP_PROJECT_ID | jq -r ".instance_id")
+          echo "DATABRICKS_HOST=$DATABRICKS_HOST"
+          export DATABRICKS_TOKEN=$(gcloud secrets versions access latest --secret=secret-databricks-jobs-token --project=$GCP_PROJECT_ID | jq -r ".token")
+
+          echo -e "GIT_DIFF_FILES=\n$GIT_DIFF_FILES"
+
+          echo "--- RUN TESTS ---"
+          echo ""
+          run_pr_tests
+        displayName: "Run PR Tests"
+        env:
+          CLOUD_ENV: GCP
+          LOG_LEVEL: ${{ parameters.LOG_LEVEL }}
+          GIT_DIFF_FILES: $(GitDiffAndTargetEnv.Files)
+          GCP_PROJECT_ID: $(GitDiffAndTargetEnv.GCP_PROJECT_ID)
+          DATABRICKS_WAREHOUSE_ID: $(GitDiffAndTargetEnv.DATABRICKS_WAREHOUSE_ID)
+          ADO_TOKEN: $(System.AccessToken)
+          SYSTEM_COLLECTIONURI: $(System.CollectionUri)
+          SYSTEM_TEAMPROJECT: $(System.TeamProject)
+          SYSTEM_TEAMPROJECTID: $(System.TeamProjectId)
+          BUILD_SOURCESDIRECTORY: $(Build.SourcesDirectory)
+          BUILD_REPOSITORY_NAME: $(Build.Repository.Name)
+          BUILD_REPOSITORY_ID: $(Build.Repository.Id)
+          SYSTEM_PULLREQUEST_PULLREQUESTID: $(System.Pullrequest.PullrequestId)
+          BUILD_BUILDID: $(Build.BuildId)
+          BUILD_SOURCEVERSION: $(Build.SourceVersion)

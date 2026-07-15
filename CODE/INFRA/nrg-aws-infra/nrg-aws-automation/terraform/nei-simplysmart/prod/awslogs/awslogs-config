@@ -1,0 +1,55 @@
+[/var/log/messages]
+datetime_format = %Y-%m-%d %H:%M:%S
+file = /var/log/messages
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/log/messages
+
+[/var/log/audit/audit.log]
+datetime_format = %Y-%m-%d %H:%M:%S
+file = /var/log/audit/audit.log
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/log/audit
+
+[/var/log/nginx/access.log]
+datetime_format = [%d/%b/%Y:%H:%M:%S %z]
+file = /var/log/nginx/access.log
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/log/nginx/access
+
+[/var/log/nginx/error.log]
+datetime_format = [%d/%b/%Y:%H:%M:%S %z]
+file = /var/log/nginx/error.log
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/log/nginx/error
+
+[/var/log/nginx/prod-admin-access.log]
+datetime_format = [%d/%b/%Y:%H:%M:%S %z]
+file = /var/log/nginx/prod-admin-access.log
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/log/nginx/prod-admin-access
+
+[/var/log/nginx/prod-api-access.log]
+datetime_format = [%d/%b/%Y:%H:%M:%S %z]
+file = /var/log/nginx/prod-api-access.log
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/log/nginx/prod-api-access
+
+[/var/log/nginx/prod-www-access.log]
+datetime_format = [%d/%b/%Y:%H:%M:%S %z]
+file = /var/log/nginx/prod-www-access.log
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/log/nginx/prod-www-access

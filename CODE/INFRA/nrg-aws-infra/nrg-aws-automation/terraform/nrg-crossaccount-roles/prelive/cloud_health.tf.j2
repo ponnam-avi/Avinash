@@ -1,0 +1,29 @@
+{% for account_id, role in roles.items() %}
+provider "aws" {
+  alias = "{{ role }}-{{ account_id }}"
+  region              = "us-east-1"
+  allowed_account_ids = ["{{ account_id }}"]
+  assume_role {
+    role_arn     = "arn:aws:iam::{{ account_id }}:role/{{ role }}"
+    session_name = "svc-terraform-cloud-{{ role }}"
+  }
+}
+
+module "cloud_health_role_{{ account_id }}" {
+
+  source = "../../modules/cross-account-role"
+  providers = {
+    aws = aws.{{ role }}-{{ account_id }}
+  }
+  role_name        = "TF_CloudHealth_Role"
+  trusted_arns = [
+    "arn:aws:iam::454464851268:root"
+  ]
+  policy_type          = "AWS"
+  managed_policy_names = []
+  inline_policies = {
+    "TF_CloudHealth_Policy" = data.aws_iam_policy_document.cloudhealth.json
+  }
+}
+
+{% endfor %}

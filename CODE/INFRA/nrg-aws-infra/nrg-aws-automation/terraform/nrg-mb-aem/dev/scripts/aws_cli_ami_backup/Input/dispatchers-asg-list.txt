@@ -1,0 +1,2 @@
+nrg-nrg-aem-mb-dev-author-dispatcher-asg
+nrg-nrg-aem-mb-dev-www1-dispatcher-asg

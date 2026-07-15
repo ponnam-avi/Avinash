@@ -1,0 +1,79 @@
+# This stage is responsible for deploying DAGs present in the events folder.
+# It is triggered under the following conditions:
+
+# - When there is a tag `dev` on any branch in the repository.
+# - When there is a pull request that targets the main branch.
+
+# The first step creates a tag `stage` on the source branch of the pull request.
+#    Tag `dev` is omitted because we give the developer to tag any working branch with dev.
+#    The tag `dev` triggers the pipeline deploying the DAGs to the Airflow development instance.
+# The second step installs the `nrg-orchestration` package from the Azure DevOps feed.
+# The third step creates or updates the workflows in the Airflow instance.
+
+---
+
+jobs:
+  - job: deploy_asset_bundle
+    displayName: "Deploy Asset Bundle"
+    steps:
+      - template: include-gcp-sdk-setup.yml
+        parameters:
+          ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+            gcp_project_id: $(GCP_PROJECT_ID_STAGE)
+            secretFileName: $(SECRET_FILE_NAME_STAGE)
+          ${{ elseif eq(variables['Build.SourceBranch'], 'refs/tags/stage') }}:
+            gcp_project_id: $(GCP_PROJECT_ID_STAGE)
+            secretFileName: $(SECRET_FILE_NAME_STAGE)
+          ${{ elseif eq(variables['Build.SourceBranchName'], 'main') }}:
+            gcp_project_id: $(GCP_PROJECT_ID_PROD)
+            secretFileName: $(SECRET_FILE_NAME_PROD)
+          ${{ elseif eq(variables['Build.SourceBranchName'], 'prod') }}:
+            gcp_project_id: $(GCP_PROJECT_ID_PROD)
+            secretFileName: $(SECRET_FILE_NAME_PROD)
+          ${{ else }}:
+            gcp_project_id: $(GCP_PROJECT_ID_DEV)
+            secretFileName: $(SECRET_FILE_NAME_DEV)
+      - script: |
+          set -e
+          echo "Installing databricks CLI"
+          curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+          databricks -v
+        displayName: Installing databricks CLI
+      - bash: |
+          set -e
+          if [[ "$(Build.Reason)" == "PullRequest"
+            && "$(System.PullRequest.TargetBranch)" == "refs/heads/main" ]]; then
+            echo "PR to main in script"
+            echo "##vso[task.setvariable variable=GCP_PROJECT_ID;isOutput=true]$(GCP_PROJECT_ID_STAGE)"
+            echo "##vso[task.setvariable variable=GCP_ENV;isOutput=true]stage"
+          elif [[ "$(Build.Reason)" == "PullRequest"
+            && "$(System.PullRequest.TargetBranch)" == "refs/heads/prod" ]]; then
+            echo "PR to main in script"
+            echo "##vso[task.setvariable variable=GCP_PROJECT_ID;isOutput=true]$(GCP_PROJECT_ID_STAGE)"
+            echo "##vso[task.setvariable variable=GCP_ENV;isOutput=true]stage"
+          elif [[ "$(Build.SourceBranchName)" == "main" ]] ; then
+            echo "Triggered from main branch"
+            echo "##vso[task.setvariable variable=GCP_PROJECT_ID;isOutput=true]$(GCP_PROJECT_ID_PROD)"
+            echo "##vso[task.setvariable variable=GCP_ENV;isOutput=true]prod"
+          elif [[ "$(Build.SourceBranchName)" == "prod" ]]; then
+            echo "Triggered from prod branch"
+            echo "##vso[task.setvariable variable=GCP_PROJECT_ID;isOutput=true]$(GCP_PROJECT_ID_PROD)"
+            echo "##vso[task.setvariable variable=GCP_ENV;isOutput=true]prod"
+          else
+            echo "PR to dev in script"
+            echo "##vso[task.setvariable variable=GCP_PROJECT_ID;isOutput=true]$(GCP_PROJECT_ID_DEV)"
+            echo "##vso[task.setvariable variable=GCP_ENV;isOutput=true]dev"
+          fi
+        name: GCPEnvTarget
+        displayName: "Set GCP Environment Target"
+      - checkout: self
+      - script: |
+          set -e
+          export DATABRICKS_HOST=$(gcloud secrets versions access latest --secret=secret-databricks-jobs-token --project=$(GCPEnvTarget.GCP_PROJECT_ID) | jq -r ".instance_id")
+          echo $DATABRICKS_HOST
+          export DATABRICKS_TOKEN=$(gcloud secrets versions access latest --secret=secret-databricks-jobs-token --project=$(GCPEnvTarget.GCP_PROJECT_ID) | jq -r ".token")
+          echo "databricks bundle destroy -t $(GCPEnvTarget.GCP_ENV) --auto-approve"
+          databricks bundle destroy -t $(GCPEnvTarget.GCP_ENV) --auto-approve
+          echo "databricks bundle deploy -t $(GCPEnvTarget.GCP_ENV)"
+          databricks bundle deploy -t $(GCPEnvTarget.GCP_ENV)
+        displayName: "Deploy Asset Bundle to $(GCPEnvTarget.GCP_ENV)"

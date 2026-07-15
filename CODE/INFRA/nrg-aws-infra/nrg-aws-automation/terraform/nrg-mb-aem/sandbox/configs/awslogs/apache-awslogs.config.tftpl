@@ -1,0 +1,23 @@
+[/var/log/httpd/access_log]
+datetime_format = [%d/%b/%Y:%H:%M:%S %z]
+file = /var/log/httpd/access_log
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/log/httpd/access
+
+[/var/log/httpd/error_log]
+datetime_format = [%d/%b/%Y:%H:%M:%S %z]
+file = /var/log/httpd/error_log
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/log/httpd/error
+
+[/var/log/httpd/dispatcher.log]
+datetime_format = [%d/%b/%Y:%H:%M:%S %z]
+file = /var/log/httpd/${dispatcher_type}-dispatcher.log
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/log/httpd/${dispatcher_type}-dispatcher

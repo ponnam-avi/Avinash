@@ -1,0 +1,69 @@
+<VirtualHost *:80>
+	ServerName	"dev-www.directenergy.com"
+	# Put names of which domains are used for your published site/content here
+	ServerAlias	"dev-www.directenergy.com" 
+	# Use a document root that matches the one in conf.dispatcher.d/default.farm
+	DocumentRoot "/var/www/html/content/direct-energy-us"
+	# URI dereferencing algorithm is applied at Sling's level, do not decode parameters here
+	AllowEncodedSlashes On
+
+	# Add header breadcrumbs for help in troubleshooting
+
+	<Directory />
+		<IfModule disp_apache2.c>
+			# Some items cache with the wrong mime type
+			# Use this option to use the name to auto-detect mime types when cached improperly
+			ModMimeUsePathInfo On
+			# Use this option to avoid cache poisioning
+			# Sling will return /content/image.jpg as well as /content/image.jpg/ but apache can't search /content/image.jpg/ as a file
+			# Apache will treat that like a directory.  This assures the last slash is never stored in cache
+			DirectorySlash Off
+			# Enable the dispatcher file handler for apache to fetch files from AEM
+			SetHandler dispatcher-handler
+		</IfModule>
+		Options FollowSymLinks
+		AllowOverride None
+		# Insert filter
+		SetOutputFilter DEFLATE
+		# Don't compress images
+		SetEnvIfNoCase Request_URI \.(?:gif|jpe?g|png)$ no-gzip dont-vary
+		# Make sure proxies don't deliver the wrong content
+		Header append Vary User-Agent env=!dont-vary
+		# Prevent clickjacking
+		Header always append X-Frame-Options SAMEORIGIN
+	</Directory>
+
+	<Directory "/var/www/html/content/direct-energy-us">
+		AllowOverride None
+		Require all granted
+		#NU-Add Includes to enable SSI Includes used by Sling Dynamic Include
+        Options FollowSymLinks Includes
+                
+        #NU-Required to have dispatcher-handler process includes
+        ModMimeUsePathInfo On
+	  
+        #NU-Set includes to process .html files
+        AddOutputFilter INCLUDES .html
+	</Directory>
+
+	<IfModule disp_apache2.c>
+		# Enabled to allow rewrites to take affect and not be ignored by the dispatcher module
+		DispatcherUseProcessedURL	On
+		# Default setting to allow all errors to come from the aem instance
+		DispatcherPassError		0
+	</IfModule>
+
+
+	<IfModule mod_rewrite.c>
+		RewriteEngine On
+		Include /etc/httpd/conf.d/rewrites/directenergy_us_rewrite.rules
+        Include /etc/httpd/conf.d/rewrites/default_rewrite.rules
+	</IfModule>
+	
+	# Use a doc root that matches what's in the /etc/httpd/conf/publish-farm.any
+	ErrorLog "|/usr/sbin/rotatelogs logs/directenergy_us_error.%Y-%m-%d-%H_%M_%S 86400"
+	CustomLog "|/usr/sbin/rotatelogs logs/directenergy_us_access.%Y-%m-%d-%H_%M_%S 86400" combined
+	LogLevel debug
+</VirtualHost>
+
+

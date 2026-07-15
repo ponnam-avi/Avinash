@@ -1,0 +1,34 @@
+# This stage is responsible for deploying DAGs present in the events folder.
+
+---
+jobs:
+  - job: AirflowDeployDAG
+    displayName: "Airflow DAG deploy"
+    steps:
+      - script: |
+          set -e
+          pip install nrg-orchestration --extra-index-url $PYPI_URL
+        displayName: "Install requirements"
+        env:
+          PYPI_URL: https://eda-artifact-feed:$(System.AccessToken)@pkgs.dev.azure.com/digital-it-apps/5673783d-474f-454b-8125-07d4db66ffe2/_packaging/eda-artifact-feed/pypi/simple/
+      - task: AmazonWebServices.aws-vsts-tools.AWSShellScript.AWSShellScript@1
+        displayName: "Create/Update Workflows"
+        inputs:
+          ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+            awsCredentials: "AWS-Stage-Connection"
+          ${{ elseif eq(variables['Build.SourceBranch'], 'refs/tags/stage') }}:
+            awsCredentials: "AWS-Stage-Connection"
+          ${{ elseif eq(variables['Build.SourceBranchName'], 'main') }}:
+            awsCredentials: "AWS-Production-Connection"
+          ${{ elseif eq(variables['Build.SourceBranchName'], 'prod') }}:
+            awsCredentials: "AWS-Production-Connection"
+          ${{ else }}:
+            awsCredentials: "AWS-DEV-Connection-2"
+          regionName: "us-east-1"
+          scriptType: "inline"
+          inlineScript: |
+            export databricks_workflow_create=1
+            export release_date=2023-06-10
+            set -e
+            airflow_create_update_jobs
+            sleep 120

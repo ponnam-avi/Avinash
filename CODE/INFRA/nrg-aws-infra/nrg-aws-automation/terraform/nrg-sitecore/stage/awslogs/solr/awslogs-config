@@ -1,0 +1,23 @@
+[/var/solr/logs/solr.log]
+datetime_format = %Y-%m-%d %H:%M:%S
+file = /var/solr/logs/solr.log
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/solr/logs/solr.log
+
+[/var/solr/logs/solr_slow_requests.log]
+datetime_format = %Y-%m-%d %H:%M:%S
+file = /var/solr/logs/solr_slow_requests.log
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/solr/logs/solr_slow_requests.log
+
+[/var/solr/logs/solr-8983-console.log]
+datetime_format = %Y-%m-%d %H:%M:%S
+file = /var/solr/logs/solr-8983-console.log
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/solr/logs/solr-8983-console.log

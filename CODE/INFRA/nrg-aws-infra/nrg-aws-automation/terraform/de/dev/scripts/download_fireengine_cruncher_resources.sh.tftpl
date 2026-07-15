@@ -1,0 +1,101 @@
+#!/bin/bash
+
+logs_directory=${logs_directory}
+s3_bucket=${s3_bucket}
+s3_prefix=${s3_prefix}
+scriptname="$(basename "$0")"
+FEEnvironment=${FEEnvironment}
+CIEnvironment=${CIEnvironment}
+log_file="$${scriptname%.*}".log
+
+function log_event {
+  echo "$1" >> "$logs_directory/$log_file"
+}
+
+log_event "##########"
+log_event "Starting: $scriptname"
+log_event "##########"
+
+function create_directories {
+  dirs=(/etc/php.d /etc/logrotate.d /usr/local/bin /etc/pki/ca-trust/source/anchors "$logs_directory")
+  for dir in "$${dirs[@]}"; do
+    log_event "Creating directory: $dir"
+    mkdir -p "$dir"
+    if [ $? -ne 0 ]; then
+      log_event "Failed to create directory: $dir"
+      exit 1
+    fi
+  done
+  chown -R webops:webops "$logs_directory"
+}
+
+function copy_php_configs {
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/php/40-pecl_extra.ini" /etc/php.d/40-pecl_extra.ini
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/php/99-fireengine.ini" /etc/php.d/99-fireengine.ini
+  log_event "Copied PHP config files from S3"
+}
+
+function copy_logrotate_config {
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/logrotate/fireengine" /etc/logrotate.d/fireengine
+  log_event "Copied logrotate config from S3"
+}
+
+function patch_percona_toolkit {
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/patches/pt-table-sync.patch" /tmp/pt-table-sync.patch || true
+  if [[ -f /tmp/pt-table-sync.patch && -x /usr/bin/pt-table-sync ]]; then
+    patch /usr/bin/pt-table-sync < /tmp/pt-table-sync.patch || true
+    log_event "Patched Percona Toolkit with pt-table-sync.patch"
+  else
+    log_event "Skipping Percona patch: either not present or pt-table-sync not executable"
+  fi
+}
+function setup_codedeploy_agent_service {
+  systemctl start codedeploy-agent
+  log_event "codedeploy agent service started and enabled"
+}
+
+function copy_certificates {
+  certs=(zscaler gdig2 centrica1 centrica2 deissuing1 deissuing2 deroot)
+  for cert in "$${certs[@]}"; do
+    aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/certs/$cert.crt" "/etc/pki/ca-trust/source/anchors/$cert.crt"
+    log_event "Copied certificate: $cert.crt"
+  done
+  update-ca-trust extract
+  log_event "Updated CA trust after certificate copy"
+}
+function configure_shell_environment {
+  log_event "Setting shell environment variables"
+  cat <<EOF > /etc/profile.d/fireengine.sh
+export WHAT_STACK=b1
+export ENV_TYPE=${FEEnvironment}
+export CI_ENV=${CIEnvironment}
+EOF
+  chmod +x /etc/profile.d/fireengine.sh
+  log_event "Shell environment configuration complete"
+}
+
+# Run functions
+log_event "Creating required directories"
+create_directories
+
+log_event "Copying PHP INI configuration files"
+copy_php_configs
+
+log_event "Copying logrotate configuration"
+copy_logrotate_config
+
+log_event "Applying Percona Toolkit patch (if applicable)"
+patch_percona_toolkit
+
+log_event "Copying custom SSL certificates"
+copy_certificates
+
+log_event "Starting CodeDeploy agent service"
+setup_codedeploy_agent_service
+
+log_event "Configuring shell environment"
+configure_shell_environment
+
+log_event "##########"
+log_event "$(date) - Finished: $scriptname"
+log_event "##########"

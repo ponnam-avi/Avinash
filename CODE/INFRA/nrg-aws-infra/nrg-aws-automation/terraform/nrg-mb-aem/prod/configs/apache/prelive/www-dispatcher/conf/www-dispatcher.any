@@ -1,0 +1,12 @@
+# Each farm configures a set of load balanced renders (i.e. remote servers)
+/farms
+  {
+    $include "available_farms/gme.any"
+    $include "available_farms/hpdtc.any"
+    $include "available_farms/brandguidegme.any"
+    $include "available_farms/brandguidereliant.any"
+    $include "available_farms/reliantstormcenter.any"
+    $include "available_farms/blogcirro.any"
+    $include "available_farms/dptx.any"
+    $include "available_farms/cirro_content.any"
+  }

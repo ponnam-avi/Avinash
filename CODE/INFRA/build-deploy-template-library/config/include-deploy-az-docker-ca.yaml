@@ -1,0 +1,137 @@
+parameters:
+- name: connection_az_rm_target  # Azure connection that will get from the pipeline variable
+  type: string
+- name: connection_az_rm_docker  # Docker connection that will get from pipeline variable
+  type: string
+- name: docker_login_server      # Docker login server ex: enterprise-chatbot
+  type: string
+- name: environment              # The environment that we are deploying to ex: dev, preprod, prod
+  type: string
+- name: docker_repository_name   # The name of docker repository
+  type: string
+- name: container_app_name       # The name of container app
+  type: string
+- name: resource_group           # The name of resource Group
+  type: string
+- name: code_version             # The code version as we already having a standard to have code version python file in our main file when we will execute it will have the code version generated
+  type: string
+- name: acr_user_name            # The Acr user name to login to ACR
+  type: string
+- name: is_main_branch           # This is used to defined the tag of docker image
+  type: boolean
+- name: artifact_name            # This is used to get the artifact name
+  type: string
+- name: configChanges            # The config changes is used over condition if any config changes then we will be running task "Update config changes to container app'"
+  type: string
+- name: formatted_env_vars
+  type: string
+
+steps:
+# Display parameters and variables
+- script: |
+    echo
+    echo Parameters
+    echo ==========
+    echo connection_az_rm_target: ${{parameters.connection_az_rm_target}}
+    echo connection_az_rm_docker: ${{parameters.connection_az_rm_docker}}
+    echo docker_login_server: ${{parameters.docker_login_server}}
+    echo environment: ${{parameters.environment}}
+    echo docker_repository_name: ${{parameters.docker_repository_name}}
+    echo container_app_name: ${{parameters.container_app_name}}
+    echo resource_group: ${{parameters.resource_group}}
+    echo code_version: ${{parameters.code_version}}
+    echo acr_user_name: ${{parameters.acr_user_name}}
+    echo is_main_branch: ${{parameters.is_main_branch}}
+    echo artifact_name: ${{parameters.artifact_name}}
+    echo configChanges: ${{parameters.configChanges}}
+    echo formatted_env_vars: ${{parameters.formatted_env_vars}}
+    echo
+  displayName: Show parameters and variables
+
+# Get ACR password
+- task: AzureCLI@2
+  displayName: 'Get first ACR password'
+  inputs:
+    azureSubscription: ${{parameters.connection_az_rm_docker}}
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      echo Retrieving first ACR password for ${{parameters.docker_login_server}}
+      ACR_PASSWORD=$(az acr credential show --name ${{parameters.docker_login_server}} --query 'passwords[0].value' -o tsv)
+      echo "##vso[task.setvariable variable=acr_password]$ACR_PASSWORD"
+
+# Builds from the main branch are postfixed with -RELEASE
+# Builds from feature branches are postfixed with -SNAPSHOT
+- bash: |
+    if [[ "${{parameters.is_main_branch}}" == "True" ]]; then
+      DOCKER_TAG=${{parameters.code_version}}-RELEASE-$(Build.BuildId)
+    else
+      DOCKER_TAG=${{parameters.code_version}}-SNAPSHOT-$(Build.BuildId)
+    fi
+    echo "Version is $DOCKER_TAG"
+    echo "##vso[task.setvariable variable=dockerTag;isoutput=true]$DOCKER_TAG"
+  name: setVersionStep_${{parameters.artifact_name}}
+  displayName: 'Get code version'
+
+#Downloading the artifact
+- task: DownloadPipelineArtifact@2
+  inputs:
+    artifact: ${{parameters.artifact_name}}
+    path: $(Pipeline.Workspace)
+
+- bash: |
+      cd $(Pipeline.Workspace) && ls -lart
+  name: checkDownloadfilepath
+  displayName: 'Checking the downloaded Artifacts'
+
+# Extract config files
+- task: ExtractFiles@1
+  inputs:
+    archiveFilePatterns: $(Pipeline.Workspace)/$(setVersionStep_${{parameters.artifact_name}}.dockerTag)/config_vars.zip
+    destinationFolder: $(Build.ArtifactStagingDirectory)/
+    cleanDestinationFolder: false
+    overwriteExistingFiles: true
+  displayName: Extract config files
+  condition: succeeded()
+
+#Set ACR credentials
+- task: AzureCLI@2
+  displayName: 'set the azure container registry to container app'
+  inputs:
+    azureSubscription: '${{parameters.connection_az_rm_target}}'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      echo env_vars: 'set acr credentials'
+      az containerapp registry set -n ${{parameters.container_app_name}} -g ${{parameters.resource_group}} \
+      --server ${{parameters.docker_login_server}} \
+      --username ${{parameters.acr_user_name}} \
+      --password $(acr_password)
+
+# #Deploying into container app
+- task: AzureCLI@2
+  displayName: 'Update container app with latest container and ENV'
+  # condition: ${{eq(parameters.configChanges, 'false')}}
+  inputs:
+    azureSubscription: '${{parameters.connection_az_rm_target}}'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      echo formatted_env_vars: ${{parameters.formatted_env_vars}}
+      az containerapp update -n ${{parameters.container_app_name}} -g ${{parameters.resource_group}} \
+      --image ${{parameters.docker_login_server}}/${{parameters.docker_repository_name}}:$(setVersionStep_${{parameters.artifact_name}}.dockerTag) \
+      --set-env-vars ${{parameters.formatted_env_vars}}
+
+#updating config changes into container app
+# - task: AzureCLI@2
+#   displayName: 'Update config changes to container app'
+#   condition: ${{eq(parameters.configChanges, 'true')}}
+#   inputs:
+#     azureSubscription: '${{parameters.connection_az_rm_target}}'
+#     scriptType: 'bash'
+#     scriptLocation: 'inlineScript'
+#     inlineScript: |
+#       echo formatted_env_vars: $(formatted_env_vars)
+#       echo formatted_env_vars: $formatted_env_var
+#       az containerapp update -n ${{parameters.container_app_name}} -g ${{parameters.resource_group}} \
+#       --set-env-vars ${{parameters.formatted_env_vars}}

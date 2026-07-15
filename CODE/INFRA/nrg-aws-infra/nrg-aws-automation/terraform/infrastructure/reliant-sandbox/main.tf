@@ -1,0 +1,67 @@
+####################
+# Create s3 Bucket for SAM (Lambda's and CloudFormation Templates)
+# This s3 bucket is for the entire brand to store cloud resources for Serverless development
+####################
+resource "aws_s3_bucket" "sam_artifacts" {
+  bucket        = "${local.ccoe_naming_standards.site}-s3-${local.environment}-${local.brand}-sam-artifacts"
+  acl           = "private"
+  force_destroy = false
+
+  server_side_encryption_configuration {
+    rule {
+      apply_server_side_encryption_by_default {
+        sse_algorithm = "AES256"
+      }
+    }
+  }
+
+  lifecycle_rule {
+    id      = "sam-artifacts"
+    enabled = true
+
+    noncurrent_version_expiration {
+      days = 30
+    }
+  }
+
+  tags = merge(local.common_tags, {
+    Name = "${local.common_name_prefix}-s3-sam-artifacts"
+  })
+}
+
+####################
+# Invoke Module to create CloudWatch log role for VPC flow logs
+####################
+module "reliant_cloudwatch_role_sandbox" {
+  source = "../../modules/cross-account-role"
+  providers = {
+    aws = aws
+  }
+
+  role_name        = "reliant-cloudwatch-log-role-sandbox"
+  role_description = "Reliant Sandbox Account CloudWatch Log Role"
+
+  trusted_arns = [
+    "vpc-flow-logs.amazonaws.com"
+  ]
+  policy_type          = local.policy_type
+  managed_policy_names = []
+  inline_policies = {
+    NRG_Reliant_Dev_CloudWatch_Log_Access = data.aws_iam_policy_document.nrg_reliant_cloudwatch_log_access.json
+  }
+}
+
+# Enable VPC Flow Logs
+resource "aws_flow_log" "reliant_sandbox" {
+  iam_role_arn    = module.reliant_cloudwatch_role_sandbox.role_arn
+  log_destination = aws_cloudwatch_log_group.reliant_sandbox.arn
+  traffic_type    = "ALL"
+  vpc_id          = aws_vpc.reliant_sandbox_vpc.id
+}
+
+####################
+# Create CloudWatch Log Group
+####################
+resource "aws_cloudwatch_log_group" "reliant_sandbox" {
+  name = "${local.brand}-${local.environment}-vpc-log-group"
+}

@@ -1,0 +1,23 @@
+export const handler = async (event, context) => {
+  // Extract the request
+  const request = event.Records[0].cf.request;
+ 
+  // Extract the URI
+  let uri = request.uri;
+ 
+  // 1. If it ends in a slash, append index.html
+  if (uri.endsWith('/')) {
+    uri += 'index.html';
+  } 
+  // 2. If it doesn't have a dot (isn't a file), append /index.html
+  else if (!uri.includes('.')) {
+    uri += '/index.html';
+  }
+ 
+  // Ensure no double slashes and update the request
+  request.uri = uri.replace(/\/+/g, '/');
+ 
+  // In ESM with async/await, you can just return the object 
+  // instead of using the callback function
+  return request;
+};

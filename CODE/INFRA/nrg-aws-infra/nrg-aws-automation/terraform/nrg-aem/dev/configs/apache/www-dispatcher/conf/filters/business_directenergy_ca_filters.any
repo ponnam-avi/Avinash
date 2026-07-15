@@ -1,0 +1,12 @@
+# Business Direct Energy CA filter rules
+# This file includes default filters and additional custom rules
+
+# Include default filter rules
+$include "default_filters.any*"
+
+/0100
+{
+  /type "allow"
+  /url "/home/_jcr_content*"
+  /extension '(svg|png|jpeg|jpg|gif|jpg|pdf|webp)'
+}

@@ -1,0 +1,71 @@
+parameters:
+- name: web_app_type
+  type: string
+- name: projects
+  type: string
+- name: config_vars_folder
+  type: string
+- name: is_main_branch
+  type: boolean
+  default: false
+
+steps:
+# Display parameters and variables
+- script: |
+    echo
+    echo Parameters
+    echo ==========
+    echo web_app_type: ${{parameters.web_app_type}}
+    echo projects: ${{parameters.projects}}
+    echo is_main_branch: ${{parameters.is_main_branch}}
+    echo
+  displayName: Show parameters and variables
+
+# Get the code version (major.minor.build) from the .csproj file
+- powershell: |
+      $xml = [xml] (Get-Content $(system.defaultworkingdirectory)/${{parameters.projects}})
+      $version = [Version] $xml.Project.PropertyGroup.Version
+      if ("${{parameters.is_main_branch}}" -eq "True") {
+          $version = "$($version.Major).$($Version.Minor).$($version.Build)-RELEASE"
+      } else {
+          $version = "$($version.Major).$($Version.Minor).$($version.Build)-SNAPSHOT"
+      }
+      Write-Host "Version is $($version)"
+      Write-Host "##vso[task.setvariable variable=version;isoutput=true]$($version)"
+  name: setVersionStep
+  displayName: 'Get code version'
+
+# Build project
+- task: DotNetCoreCLI@2
+  displayName: 'Build project'
+  condition: succeeded()
+  inputs:
+    projects: ${{parameters.projects}}
+    arguments: '--output $(Build.BinariesDirectory) --configuration Release'
+
+# Zip up binaries
+- task: ArchiveFiles@2
+  displayName: 'Zip binary files'
+  condition: succeeded()
+  inputs:
+    rootFolderOrFile: $(Build.BinariesDirectory)
+    includeRootFolder: false
+    archiveFile: $(Build.ArtifactStagingDirectory)/${{parameters.web_app_type}}/$(setVersionStep.version)/${{parameters.web_app_type}}.zip
+
+# Zip up config files
+- task: ArchiveFiles@2
+  displayName: 'Zip config files'
+  condition: succeeded()
+  inputs:
+    rootFolderOrFile: '$(Build.SourcesDirectory)/${{parameters.config_vars_folder}}/'
+    includeRootFolder: false
+    archiveFile: $(Build.ArtifactStagingDirectory)/${{parameters.web_app_type}}/$(setVersionStep.version)/config_vars.zip
+
+# Push binaries and config zip files to ADO pipeline artifacts
+- task: PublishPipelineArtifact@1
+  displayName: 'Publish pipeline artifacts'
+  condition: succeeded()
+  inputs:
+    targetPath: '$(Build.ArtifactStagingDirectory)/${{parameters.web_app_type}}'
+    publishLocation: 'pipeline'
+    artifact: ${{parameters.web_app_type}}

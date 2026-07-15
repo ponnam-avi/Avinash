@@ -1,0 +1,99 @@
+
+
+---
+parameters:
+  - name: ARTIFACT_FEED_ID
+    type: string
+
+jobs:
+  - job: "CheckDevVersion"
+    displayName: "Check version is for development."
+    steps:
+      - checkout: self
+        persistCredentials: true
+
+      - bash: |
+          set -e
+          echo "Source branch name: $(Build.SourceBranchName)"
+          echo "Build reason: $(Build.Reason)"
+
+          # 1. Determine the diff target and GCP Project based on the build context
+          DIFF_TARGET=""
+
+          if [[ "$(Build.Reason)" == "PullRequest" ]]; then
+            echo "Build triggered by a Pull Request."
+            TARGET_BRANCH_NAME="$(System.PullRequest.TargetBranch)"
+
+            # Format as 'origin/branch' for diffing
+            DIFF_TARGET="origin/${TARGET_BRANCH_NAME#refs/heads/}"
+
+            # Fetch the target branch to ensure it's available to diff against
+            git fetch origin ${TARGET_BRANCH_NAME#refs/heads/} --depth=1
+            echo "Changes will be deployed to STAGE environment."
+
+          else
+
+            echo "Build triggered by a push to a feature branch or tag: $(Build.SourceBranchName)."
+            # For feature branches, compare against the main branch to see all changes.
+            DIFF_TARGET="HEAD~"
+
+          fi
+
+          # 2. Calculate the list of changed files
+          # We are interested in .py, .yaml, and .toml files.
+          # The `|| true` prevents the script from failing if git diff returns no files.
+          GIT_DIFF_FILES=$(git diff --name-only "${DIFF_TARGET}" | grep -E '\.(py|yaml|toml)$' || true)
+
+          # 3. Log the changed files and set output variables
+          if [[ -z "$GIT_DIFF_FILES" ]]; then
+            echo "No relevant file changes detected."
+          else
+            echo "Detected changed files:"
+            # Use sed to indent for readability in logs
+            echo "${GIT_DIFF_FILES}" | sed 's/^/  - /'
+          fi
+
+          # Convert newlines to %0A for multiline Azure DevOps variables
+          GIT_DIFF_FILES_FOR_VAR="${GIT_DIFF_FILES//$'\n'/'%0A'}"
+
+          echo "##vso[task.setvariable variable=Files;isOutput=true]${GIT_DIFF_FILES_FOR_VAR}"
+
+        name: GitDiff
+        displayName: "Git Diff Files"
+
+      - bash: |
+          set -e
+          curver=`python setup.py --version`
+          echo $curver
+          MATCH_COUNT=$(echo "$GIT_DIFF_FILES" | grep '.py' | wc -l)
+          echo $MATCH_COUNT
+          if echo "$curver" | grep -qE 'a|b' && [[ $MATCH_COUNT -gt 0 ]]; then
+            echo "##vso[task.setvariable variable=BUILD_VALIDATION;isOutput=true]true"
+          else
+            echo "##vso[task.setvariable variable=BUILD_VALIDATION;isOutput=true]false"
+          fi
+        name: check_dev_version
+        displayName: "Check version is alpha or beta"
+        env:
+          GIT_DIFF_FILES: $(GitDiff.Files)
+
+  - job: "deploy_job"
+    dependsOn: "CheckDevVersion"
+    condition: eq(dependencies.CheckDevVersion.outputs['check_dev_version.BUILD_VALIDATION'], 'true')
+    steps:
+      - script: |
+          set -e
+          pip install wheel "twine==6.0.1"
+        displayName: Setup pipeline
+      - script: |
+          set -e
+          python setup.py bdist_wheel
+        displayName: Build artifact
+      - task: TwineAuthenticate@1
+        displayName: Twine Authenticate
+        inputs:
+          artifactFeed: ${{ parameters.ARTIFACT_FEED_ID }}
+      - script: |
+          set -e
+          python -m twine upload -r eda-artifact-feed --config-file $(PYPIRC_PATH) dist/*.whl
+        displayName: Upload artifact

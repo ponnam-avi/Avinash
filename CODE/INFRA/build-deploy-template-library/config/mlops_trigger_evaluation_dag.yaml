@@ -1,0 +1,261 @@
+# Description: triggers select DAG(s) to run based on changes detected in the specified file path within the repository
+
+# Example usage:
+# - template: config/mlops_trigger_evaluation_dag.yaml@TemplateRepository
+#   parameters:
+#     ENVIRONMENT: "stage"
+#     TIMEOUT: 300
+#     FILE_PATH: "."
+#     PROJECTS:
+#       - subdir: "code"
+#         dag: "some-dag-name"
+#         comment: "Some meaningful comment"
+#     ADDITIONAL_TRIGGERS:
+#       "code": ["another-dag"]
+
+
+parameters:
+  - name: ENVIRONMENT
+    default: ""
+  - name: TIMEOUT
+    type: number
+    default: 300
+  - name: PROJECTS
+    type: object
+    default: []
+  - name: ADDITIONAL_TRIGGERS
+    type: object
+    default: {}
+  - name: FILE_PATH
+    type: string
+    default: ""
+
+jobs:
+  - job: "UnitTesting"
+    timeoutInMinutes: ${{ parameters.TIMEOUT }}
+    displayName: "Unit testing on ${{ parameters.ENVIRONMENT }}"
+    steps:
+      - template: include-gcp-sdk-setup.yml
+        parameters:
+          gcp_project_id: $(GCP_PROJECT_ID_STAGE)
+          secretFileName: $(SECRET_FILE_NAME_STAGE)
+      - script: |
+          git config --global user.name "EDACI"
+          git config --global user.email "EDACI@nrg.com"
+          git config --global credential.helper store
+          git config --global http.extraheader "Authorization: Bearer $(System.AccessToken)"
+
+          # Get index url and install nrg-ado
+          export REPOSITORY_ID=$(Build.Repository.Id)
+          export COMMIT_ID=$(Build.SourceVersion)
+          export ADO_TOKEN=$(System.AccessToken)
+          export ORGANIZATION=$(echo $SYSTEM_COLLECTIONURI | sed 's|https://dev.azure.com/\([^/]*\)/.*|\1|')
+          export PROJECT=$SYSTEM_TEAMPROJECT
+          export PROJECT_ID=$SYSTEM_TEAMPROJECTID
+
+          python -m pip install --upgrade pip
+          python -m pip install nrg-ado --extra-index-url $PYPI_URL
+
+          echo "Build Source Branch: $(Build.SourceBranch)"
+
+          # Find list of files changed
+          if [[ "$(Build.SourceBranch)" == "refs/heads/main" || "$(Build.SourceBranch)" == "main" ]]; then
+            echo "This commit is on the main branch"
+            git fetch origin
+
+            # Find the last PR merged to main
+            export AZURE_DEVOPS_EXT_PAT=$(System.AccessToken)
+            LAST_MERGED_PR=$(az repos pr list --status completed --target-branch main --repository $(Build.Repository.Name) --organization $(System.TeamFoundationCollectionURI) --project $(System.TeamProject) --query "[0]")
+
+            # Extract PR and Commit ID
+            PULL_REQUEST_ID=$(echo "$LAST_MERGED_PR" | jq -r '.pullRequestId')
+            LAST_COMMIT_ID=$(git log -1 origin/main --format="%H")
+            echo "Last Pull Request ID: $PULL_REQUEST_ID"
+            echo "Last Commit ID: $LAST_COMMIT_ID"
+            echo "##vso[task.setvariable variable=SYSTEM_PULLREQUEST_PULLREQUESTID]$PULL_REQUEST_ID"
+
+            # Identify changed files
+            CHANGED_FILES_ARRAY=$(python -c "from ado.ado_common import ADOAPIWrapper; adoapi = ADOAPIWrapper(ado_token='$ADO_TOKEN', organization='$ORGANIZATION', project='$PROJECT', project_id='$PROJECT_ID'); changes = adoapi.get_commit_changes(repository_id='$REPOSITORY_ID', commit_id='$LAST_COMMIT_ID'); print(', '.join(changes))")
+            echo "Files changed array: $CHANGED_FILES_ARRAY[@]"
+
+            # Convert to string
+            CHANGED_FILES_STRING=$(printf "%s," "${CHANGED_FILES_ARRAY[@]}")
+            CHANGED_FILES_STRING=${CHANGED_FILES_STRING%,}
+            echo "Combined string of changed files: $CHANGED_FILES_STRING"
+
+          elif [[ "$(Build.SourceBranch)" == "refs/heads/prod" || "$(Build.SourceBranch)" == "prod" ]]; then
+            echo "This commit is on the prod branch"
+            git fetch origin
+
+            # Find the last PR merged to prod
+            export AZURE_DEVOPS_EXT_PAT=$(System.AccessToken)
+            LAST_MERGED_PR=$(az repos pr list --status completed --target-branch prod --repository $(Build.Repository.Name) --organization $(System.TeamFoundationCollectionURI) --project $(System.TeamProject) --query "[0]")
+
+            # Extract PR and Commit ID
+            PULL_REQUEST_ID=$(echo "$LAST_MERGED_PR" | jq -r '.pullRequestId')
+            LAST_COMMIT_ID=$(git log -1 origin/prod --format="%H")
+            echo "Last Pull Request ID: $PULL_REQUEST_ID"
+            echo "Last Commit ID: $LAST_COMMIT_ID"
+            echo "##vso[task.setvariable variable=SYSTEM_PULLREQUEST_PULLREQUESTID]$PULL_REQUEST_ID"
+
+            # Identify changed files
+            CHANGED_FILES_ARRAY=$(python -c "from ado.ado_common import ADOAPIWrapper; adoapi = ADOAPIWrapper(ado_token='$ADO_TOKEN', organization='$ORGANIZATION', project='$PROJECT', project_id='$PROJECT_ID'); changes = adoapi.get_commit_changes(repository_id='$REPOSITORY_ID', commit_id='$LAST_COMMIT_ID'); print(', '.join(changes))")
+            echo "Files changed array: $CHANGED_FILES_ARRAY[@]"
+
+            # Convert to string
+            CHANGED_FILES_STRING=$(printf "%s," "${CHANGED_FILES_ARRAY[@]}")
+            CHANGED_FILES_STRING=${CHANGED_FILES_STRING%,}
+            echo "Combined string of changed files: $CHANGED_FILES_STRING"
+
+          else
+            # Fetch latest changes
+            SOURCE_BRANCH=$(echo ${SYSTEM_PULLREQUEST_SOURCEBRANCH} | sed 's|refs/heads/||')
+            TARGET_BRANCH=$(echo ${SYSTEM_PULLREQUEST_TARGETBRANCH} | sed 's|refs/heads/||')
+            git fetch origin $SOURCE_BRANCH:$SOURCE_BRANCH
+            git fetch origin $TARGET_BRANCH:$TARGET_BRANCH
+
+            git fetch origin $TARGET_BRANCH
+            git fetch origin $SOURCE_BRANCH
+
+            # Identify changed files
+            CHANGED_FILES_ARRAY=$(python -c "from ado.ado_common import ADOAPIWrapper; adoapi = ADOAPIWrapper(ado_token='$ADO_TOKEN', organization='$ORGANIZATION', project='$PROJECT', project_id='$PROJECT_ID'); changes = adoapi.get_commit_changes(repository_id='$REPOSITORY_ID', commit_id='$COMMIT_ID'); print(', '.join(changes))")
+            echo "Files changed array: $CHANGED_FILES_ARRAY[@]"
+
+            # Convert to string
+            CHANGED_FILES_STRING=$(printf "%s," "${CHANGED_FILES_ARRAY[@]}")
+            CHANGED_FILES_STRING=${CHANGED_FILES_STRING%,}
+            echo "Combined string of changed files: $CHANGED_FILES_STRING"
+            echo "##vso[task.setvariable variable=SYSTEM_PULLREQUEST_PULLREQUESTID]$(System.PullRequest.PullRequestId)"
+          fi
+          echo "##vso[task.setvariable variable=CHANGED_FILES_STRING]$CHANGED_FILES_STRING"
+        name: CheckChanges
+        displayName: "Check for file changes to YAML file"
+        env:
+          PYPI_URL: https://eda-artifact-feed:$(System.AccessToken)@pkgs.dev.azure.com/digital-it-apps/5673783d-474f-454b-8125-07d4db66ffe2/_packaging/eda-artifact-feed/pypi/simple/
+      - script: |
+          pip install nrg-orchestration nrg-ado --extra-index-url $PYPI_URL
+        env:
+          PYPI_URL: https://eda-artifact-feed:$(System.AccessToken)@pkgs.dev.azure.com/digital-it-apps/5673783d-474f-454b-8125-07d4db66ffe2/_packaging/eda-artifact-feed/pypi/simple/
+          ADO_TOKEN: $(System.AccessToken)
+          SYSTEM_COLLECTIONURI: $(System.CollectionUri)
+          SYSTEM_TEAMPROJECT: $(System.TeamProject)
+          SYSTEM_TEAMPROJECTID: $(System.TeamProjectId)
+          BUILD_SOURCESDIRECTORY: $(Build.SourcesDirectory)
+          BUILD_REPOSITORY_ID: $(Build.Repository.Id)
+          SYSTEM_PULLREQUEST_PULLREQUESTID: $(System.PullRequest.PullRequestId)
+          BUILD_BUILDID: $(Build.BuildId)
+          BUILD_SOURCEVERSION: $(Build.SourceVersion)
+        workingDirectory: $(Build.SourcesDirectory)
+        displayName: "Install Packages GCP"
+      - bash: |
+          set -e
+          echo "##vso[task.setvariable variable=GCP_PROJECT_ID;isOutput=true]$(GCP_PROJECT_ID_STAGE)"
+        name: GCPEnvTarget
+        displayName: "Set GCP Environment Target"
+      # Run each project's DAG when changes are detected
+      - ${{ each project in parameters.PROJECTS }}:
+        - script: |
+            CONTAINS_CHANGES=0
+            if echo "($CHANGED_FILES_STRING)" | grep -q "${{ parameters.FILE_PATH }}/${{ project.subdir }}/"; then
+              echo "Project ${{ project.subdir }} has changes: True"
+              CONTAINS_CHANGES=1
+            else
+              echo "Project ${{ project.subdir }} does not have changes: False"
+              CONTAINS_CHANGES=0
+            fi
+
+            echo "CONTAINS_CHANGES=$CONTAINS_CHANGES"
+
+            DAG_NAME="${{ project.dag }}"
+            echo "DAG_NAME ${{ project.dag }} found"
+
+            if [ "$DAG_NAME" != "" ] && [ "$DAG_NAME" != "''" ] && [ $CONTAINS_CHANGES -eq 1 ]; then
+              echo "Running DAG for ${{ project.subdir }}"
+              echo "Waiting for DAG creation and/or artifact deployment..."
+              sleep 120
+              export DAG_NAME=${{ project.dag }}
+              export ADO_TOKEN=$(System.AccessToken)
+              export CLOUD_ENV=GCP
+              export GOOGLE_APPLICATION_CREDENTIALS=$(secureFileDownload.secureFilePath)
+              gcloud config set project $(GCPEnvTarget.GCP_PROJECT_ID)
+              export GCP_PROJECT_ID=$(GCPEnvTarget.GCP_PROJECT_ID)
+              export REPOSITORY_ID=$(Build.Repository.Id)
+              export SYSTEM_PULLREQUEST_PULLREQUESTID="$(SYSTEM_PULLREQUEST_PULLREQUESTID)"
+              export DAG_RUN_CONF="{\"ado_token\": \"$(System.AccessToken)\", \"organization\": \"$SYSTEM_COLLECTIONURI\", \"repository_id\": \"$REPOSITORY_ID\", \"pull_request_id\": \"$SYSTEM_PULLREQUEST_PULLREQUESTID\", \"project\": \"$SYSTEM_TEAMPROJECT\", \"source_branch\": \"$(Build.SourceBranch)\"}"
+              echo "GCP_PROJECT_ID=$GCP_PROJECT_ID"
+              echo "------"
+              echo "Run DAG"
+              run_dag
+              post_pr_comment
+            else
+              echo "Skipping run DAG for ${{ project.subdir }}"
+              if [[ "$DAG_NAME" == "" || "$DAG_NAME" = "''" ]]; then echo "No DAG defined"; fi
+              if [[ "$CONTAINS_CHANGES" != "true" ]]; then echo "No changes detected"; fi
+            fi
+          displayName: 'Trigger DAG ${{ project.subdir }}'
+          env:
+            PYPI_URL: https://eda-artifact-feed:$(System.AccessToken)@pkgs.dev.azure.com/digital-it-apps/5673783d-474f-454b-8125-07d4db66ffe2/_packaging/eda-artifact-feed/pypi/simple/
+            ADO_TOKEN: $(System.AccessToken)
+            SYSTEM_COLLECTIONURI: $(System.CollectionUri)
+            SYSTEM_TEAMPROJECT: $(System.TeamProject)
+            SYSTEM_TEAMPROJECTID: $(System.TeamProjectId)
+            BUILD_REPOSITORY_ID: $(Build.Repository.Id)
+            SYSTEM_PULLREQUEST_PULLREQUESTID: $(CheckChanges.SYSTEM_PULLREQUEST_PULLREQUESTID)
+            COMMENT_MSG: "${{ project.comment }}"
+      # Iterate through each project
+      - ${{ each triggerSource in parameters.PROJECTS }}:
+        # Check to see if ADDITIONAL_TRIGGERS is not empty
+        - ${{ if ne(parameters.ADDITIONAL_TRIGGERS[triggerSource.subdir], '[]') }}:
+          # Iterate through each additional trigger
+          - ${{ each triggerTarget in parameters.ADDITIONAL_TRIGGERS[triggerSource.subdir] }}:
+            # Find the full project object
+            - ${{ each targetProject in parameters.PROJECTS }}:
+              # Match subdir name to the target to get object attributes
+              - ${{ if eq(targetProject.subdir, triggerTarget) }}:
+                - script: |
+                    CONTAINS_CHANGES=0
+                    if echo "$CHANGED_FILES_STRING" | grep -q "${{ parameters.FILE_PATH }}/${{ triggerSource.subdir }}/"; then
+                      echo "Project ${{ triggerSource.subdir }} has changes: True"
+                      CONTAINS_CHANGES=1
+                    else
+                      echo "Project ${{ triggerSource.subdir }} does not have changes: False"
+                      CONTAINS_CHANGES=0
+                    fi
+                    echo "CONTAINS_CHANGES=$CONTAINS_CHANGES"
+
+                    DAG_NAME="${{ targetProject.dag }}"
+                    echo "DAG_NAME ${{ targetProject.dag }} found"
+
+                    if [ $CONTAINS_CHANGES -eq 1 ]; then
+                      echo "Running DAG for ${{ targetProject.subdir }}"
+                      echo "Waiting for DAG creation and/or artifact deployment..."
+                      sleep 120
+                      export DAG_NAME=${{ targetProject.dag }}
+                      export ADO_TOKEN=$(System.AccessToken)
+                      export CLOUD_ENV=GCP
+                      export GOOGLE_APPLICATION_CREDENTIALS=$(secureFileDownload.secureFilePath)
+                      gcloud config set project $(GCPEnvTarget.GCP_PROJECT_ID)
+                      export GCP_PROJECT_ID=$(GCPEnvTarget.GCP_PROJECT_ID)
+                      export REPOSITORY_ID=$(Build.Repository.Id)
+                      export SYSTEM_PULLREQUEST_PULLREQUESTID="$(SYSTEM_PULLREQUEST_PULLREQUESTID)"
+                      export DAG_RUN_CONF="{\"ado_token\": \"$(System.AccessToken)\", \"organization\": \"$SYSTEM_COLLECTIONURI\", \"repository_id\": \"$REPOSITORY_ID\", \"pull_request_id\": \"$SYSTEM_PULLREQUEST_PULLREQUESTID\", \"project\": \"$SYSTEM_TEAMPROJECT\", \"source_branch\": \"$(Build.SourceBranch)\"}"
+                      echo "GCP_PROJECT_ID=$GCP_PROJECT_ID"
+                      echo "------"
+                      echo "Run DAG"
+                      run_dag
+                      post_pr_comment
+                    else
+                      echo "Skipping run DAG for ${{ targetProject.subdir }}"
+                      if [[ "$DAG_NAME" == "" || "$DAG_NAME" = "''" ]]; then echo "No DAG defined"; fi
+                      if [[ "$CONTAINS_CHANGES" != "true" ]]; then echo "No changes detected"; fi
+                    fi
+                  displayName: 'Trigger DAG ${{ targetProject.subdir }} as part of ${{ triggerSource.subdir }}'
+                  env:
+                    PYPI_URL: https://eda-artifact-feed:$(System.AccessToken)@pkgs.dev.azure.com/digital-it-apps/5673783d-474f-454b-8125-07d4db66ffe2/_packaging/eda-artifact-feed/pypi/simple/
+                    ADO_TOKEN: $(System.AccessToken)
+                    SYSTEM_COLLECTIONURI: $(System.CollectionUri)
+                    SYSTEM_TEAMPROJECT: $(System.TeamProject)
+                    SYSTEM_TEAMPROJECTID: $(System.TeamProjectId)
+                    BUILD_REPOSITORY_ID: $(Build.Repository.Id)
+                    SYSTEM_PULLREQUEST_PULLREQUESTID: $(CheckChanges.SYSTEM_PULLREQUEST_PULLREQUESTID)
+                    COMMENT_MSG: "${{ targetProject.comment }}"

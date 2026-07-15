@@ -1,0 +1,67 @@
+Method 1: Using HCP Terraform Web Interface (Recommended)
+Step 1: Access Your Workspace
+
+Log in to HCP Terraform 
+Navigate to your organization
+Select the workspace you want to rollback
+Step 2: View State Versions
+
+In your workspace, click on the "States" tab
+You'll see a list of all state versions with timestamps
+Each state version shows:
+Version number
+Date and time of creation
+User who created it
+Associated run information
+Step 3: Rollback to Previous State
+
+Find the state version you want to rollback to
+Click on the "Actions" dropdown for that version
+Select "Restore this state" or "Make current"
+Confirm the rollback action
+HCP Terraform will create a new state version that matches the selected previous state
+
+
+Terraform
+ Main.tf - where we write most of the resources {we can give any name not just main.tf, if there is .tf terraform will execute }
+ Provider is which cloud you want to talk to Ptovider "aws"
+ once you configured provider and run terraform init- it will initilize provider plugins
+ download plugin providers- and use specific providers 
+
+you can use envirnment variables to store access key and secret access key
+export AWS_ACCESS_KEY_ID=*******
+export AWS_SECRET_ACCESS_KEY=*********
+
+in terraform first plan and apply
+terraform plan
+terraform apply - it will re genarate plan and ask for apply 
+
+Terraform State
+    stores in Json format
+    if you apply manually it will just refresh the state. in case of ACM certs updtae we do refresh to pull latest info.
+    Desired state- Known  - Actual state
+    we have terraform.tfstate.backup file in case my terraform state is correcpted
+
+
+Terraform console [command]
+    to fetch the information about that particular resource - need to provide type of resource and name given for terraform to remember
+        resource "aws_s3_bucket" "my_s3_bucket"
+    aws_s3_bucket.my_s3_bucket ------- This will guve the information of the resource
+    aws_s3_bucket.my_s3_bucket.versioning ---- you can provide attributes as well
+Terraform apply -refresh=false  - this will check the state in current without fetching from the actual aws
+    This will compare desired state with the actual state present locally
+Outputs:
+  output "my_s3_bucket_complete_details" {
+    value = aws_s3_bucket.my_s3_bucket
+  }
+terraform will search terraform name resource identifier (my_s3_bucket) to get resource id (unique_id of the resource existing in aws)
+then compare it if any changes it will change or create .
+
+resource "aws_iam_user" "my_iam_users" {
+    count = 2
+    name = "my_iam_users_${count.index}
+}
+terraform validate 
+terraform fmt 
+terraform show - shows what present in state file 
+if we have variables without values it will ask when applying

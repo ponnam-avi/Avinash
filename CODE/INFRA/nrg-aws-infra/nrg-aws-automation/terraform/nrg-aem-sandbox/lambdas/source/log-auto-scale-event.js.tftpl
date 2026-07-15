@@ -1,0 +1,119 @@
+var aws = require('aws-sdk');
+
+exports.handler = async (event, context, callback) => {
+    var autoscaling = new aws.AutoScaling({region: event.region});
+    var route53 = new aws.Route53();
+    var ec2 = new aws.EC2();
+    var dnsName = '${DNSName}';
+    var eventDetail = event.detail;
+
+    console.log('LogAutoScalingEvent');
+    console.log('Received event:', JSON.stringify(event, null, 2));
+    console.log('Event Details: ', eventDetail);
+ 
+    //Lookup Route 53 Hosted Zone
+    var route53HostedZoneParams = {
+        DNSName: dnsName
+    };
+    const route53Results = await route53.listHostedZonesByName(route53HostedZoneParams).promise();
+    
+    console.log('Route53 Zone Lookup Results: ', route53Results);
+
+    //Get hostname from ec2 instance tag
+    var ec2TagParams = {
+        Filters: [
+            {
+            Name: "resource-id", 
+            Values: [
+                event.detail.EC2InstanceId
+            ]
+            },
+            {
+            Name: "key",
+            Values: [
+                "hostname"
+            ]
+            }
+        ]
+    };
+    const ec2TagResults = await ec2.describeTags(ec2TagParams).promise();
+    
+    console.log('ec2 Tag Lookup Results: ', ec2TagResults);
+
+    //Get ec2 instance private IP address
+    var ec2InstanceParams = {
+        InstanceIds: [
+            event.detail.EC2InstanceId
+        ]
+    };
+    const ec2InstanceResults = await ec2.describeInstances(ec2InstanceParams).promise();
+
+    console.log('ec2 Instance Lookup Results: ', ec2InstanceResults);
+    
+    //Set variables
+    var hostname = ec2TagResults.Tags[0].Value;
+    let ipAddress = ec2InstanceResults.Reservations[0].Instances[0].PrivateIpAddress;
+    let fqdn = hostname.concat(".", dnsName);    
+    //Parse hosted zone to get ZoneID
+    let hostedZone = route53Results.HostedZones[0].Id;
+    let tmpZone = hostedZone.split("/");
+    let zoneID = tmpZone[2];
+      
+    console.log('Hostname: ', hostname);
+    console.log('IP Address: ', ipAddress);
+    console.log('ZoneID: ', zoneID);
+    console.log('FQDN: ', fqdn);
+
+    var route53Params = {
+        ChangeBatch: {
+            Changes: [
+            {
+                Action: "DELETE", 
+                    ResourceRecordSet: {
+                        Name: fqdn,
+                        ResourceRecords: [
+                            {
+                                Value: ipAddress
+                            }
+                        ], 
+                        TTL: 60, 
+                        Type: "A"
+                    }
+            }
+            ]
+        }, 
+        HostedZoneId: zoneID
+    };
+    console.log('Route53 Params: ', route53Params);
+    console.log('Route53 Change Batch: ', route53Params.ChangeBatch.Changes[0]);
+    console.log('Route53 Resource Record: ', route53Params.ChangeBatch.Changes[0].ResourceRecordSet.ResourceRecords[0]);     
+    const delRoute53RecordResults = await route53.changeResourceRecordSets(route53Params).promise();
+    console.log('Delete Route53 Results: ', delRoute53RecordResults);
+  
+    var autoScaleParams = {
+        AutoScalingGroupName: eventDetail['AutoScalingGroupName'], /* required */
+        LifecycleActionResult: 'CONTINUE', /* required */
+        LifecycleHookName: eventDetail['LifecycleHookName'], /* required */
+        InstanceId: eventDetail['EC2InstanceId'],
+        LifecycleActionToken: eventDetail['LifecycleActionToken']
+    };
+
+    var autoScaleResponse;
+    const autoScaleResults = await autoscaling.completeLifecycleAction(autoScaleParams).promise();
+    autoScaleResults.then(function(data) {
+        console.log(data);           // successful response
+        autoScaleResponse = {
+                statusCode: 200,
+                body: JSON.stringify('SUCCESS'),
+            };
+        }).catch(function(err) {
+            console.log(err, err.stack); // an error occurred
+            autoScaleResponse = {
+                statusCode: 500,
+                body: JSON.stringify('ERROR'),
+            };
+          });
+
+    // return AutoScale Response;
+    return autoScaleResponse;
+};

@@ -1,0 +1,23 @@
+#
+# This file contains the cache rules, and can be customized.
+#
+# By default, it includes the default rules.
+#
+/0000
+  {
+  /glob "*"
+  /type "deny"
+  }
+/0001
+   {
+   #If your application is designed to allow caching of requests to /content
+   #enable this rule after careful validation that
+   /glob "/*/content/dam/*"
+   /type "allow"
+   }
+/0002
+  {
+    #Cache for Reliant Persistent Queries
+    /glob "/*/graphql*"
+    /type "allow"
+  }

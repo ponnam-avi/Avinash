@@ -1,0 +1,111 @@
+parameters:
+- name: connection_docker_registry
+  type: string
+  default: ''
+- name: docker_login_server
+  type: string
+  default: ''
+- name: image_name
+  displayName: "Please specify the Docker image name"
+  type: string
+- name: image_tag
+  displayName: "Please specify the Docker image version"
+  type: string
+- name: orca_security_api_token
+  type: string
+- name: exceptions_filepath
+  type: string
+  default: ''
+
+steps:
+# Make FQ Docker image name
+# The image can either reside locally or in a remote container registry, such as ACR.
+# If the image is in a remote container registry, the connection_docker_registry and docker_login_server parameters must be set.
+- bash: |
+    if [[ -n "${{parameters.connection_docker_registry}}" ]] && [[ -n "${{parameters.docker_login_server}}" ]]; then
+      echo "##vso[task.setvariable variable=fq_docker_image_name]${{ parameters.docker_login_server }}/${{ parameters.image_name }}:${{ parameters.image_tag }}"
+    else
+      echo "##vso[task.setvariable variable=fq_docker_image_name]${{ parameters.image_name }}:${{ parameters.image_tag }}"
+    fi
+  name: setImageNameStep
+  displayName: 'Set FQ Docker image name'
+
+# If the Docker image doesn't reside locally, then pull it from a remote repository
+- task: Docker@2
+  displayName: 'Pull Docker image'
+  condition: >
+    and(
+      ne('${{parameters.connection_docker_registry}}', ''),
+      ne('${{parameters.docker_login_server}}', '')
+    )
+  inputs:
+    containerRegistry: ${{parameters.connection_docker_registry}}
+    command: 'pull'
+    arguments: '$(fq_docker_image_name)'
+
+# Perform Orca Docker image security scan
+- task: Bash@3
+  displayName: 'Orca Docker image security scan'
+  continueOnError: true
+  timeoutInMinutes: 5
+  env:
+    ORCA_SECURITY_API_TOKEN: ${{ parameters.orca_security_api_token }}
+  inputs:
+    targetType: 'inline'
+    bashEnvValue: '~/.bash_profile'
+    script: |
+      set -e
+      
+      # Variables
+      IMAGE_NAME='$(fq_docker_image_name)'
+      PROJECT_KEY='eda'
+      GLOBAL_SKIP='false'
+      EXCEPTION_FILEPATH='${{parameters.exceptions_filepath}}'
+
+      func_validate_parameters(){
+        echo "IMAGE_NAME: $IMAGE_NAME"
+        echo "PROJECT_KEY: $PROJECT_KEY"
+        echo "GLOBAL_SKIP: $GLOBAL_SKIP"
+        echo "EXCEPTION_FILEPATH: $EXCEPTION_FILEPATH"
+
+        if [ -z "$IMAGE_NAME" ]; then
+            echo "[error] $(tput setaf 1) Variable IMAGE_NAME is empty or not properly formatted. Please provide the correct image name."
+            exit 1
+        fi
+        if [ -z "$PROJECT_KEY" ]; then
+            echo "[error] $(tput setaf 1) Project Key is empty or not properly formatted. Please provide the correct image name.Please provide the correct Project Key."
+            exit 1
+        fi
+        if [[ "$GLOBAL_SKIP" == "true" ]] || [[ "$GLOBAL_SKIP" == "True" ]]; then
+          echo "scan exception is true."
+          exit 0
+        fi
+
+      }
+
+      func_scan_image(){
+        echo "Scanning image: $IMAGE_NAME"
+        orca-cli --version
+    
+        if [[ -f "$EXCEPTION_FILEPATH" ]] && [[ -s "$EXCEPTION_FILEPATH" ]]; then
+          echo "Orca scanning with file exception: $EXCEPTION_FILE"
+          orca-cli --project-key $PROJECT_KEY --exceptions-filepath $EXCEPTION_FILEPATH --timeout 3m image scan $IMAGE_NAME
+        else
+          echo "Orca scanning without file exception"
+          orca-cli --project-key $PROJECT_KEY --timeout 5m image scan $IMAGE_NAME --disable-secret
+        fi
+        echo "Scanning image: $IMAGE_NAME is complete."
+      }
+
+      func_download_orca_cli(){
+            echo "This is a not a Self-Hosted agent Downloading orca cli"
+            curl -sfL 'https://raw.githubusercontent.com/orcasecurity/orca-cli/main/install.sh' | bash #download installation script
+            orca-cli --version
+      }
+      
+      
+      # Function executions begin here
+      exec 2>&1
+      func_validate_parameters
+      func_download_orca_cli
+      func_scan_image

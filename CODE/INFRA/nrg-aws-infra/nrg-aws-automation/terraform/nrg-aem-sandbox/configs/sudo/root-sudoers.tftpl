@@ -1,0 +1,4 @@
+# NRG Admin Users to allow sudo to root
+%{ for ad_group in split(",", ad_groups) ~}
+${special_char}${ad_group} ALL=(root) /bin/su -
+%{ endfor ~}

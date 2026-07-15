@@ -1,0 +1,107 @@
+# Check if www dispatcher & set rewrite rules for www dispatcher only
+ 
+ 
+    ### non-www to www url redirect  - START ###
+    RewriteCond %{HTTP_HOST} ^nrgprotects.com [NC]
+    RewriteRule ^(.*)$ https://www.%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+    ### non-www to www url redirect  - END ###
+   
+
+
+RewriteCond %{REQUEST_URI} ^/content.*/en\.html$
+RewriteRule ^/content/([^\/]*)/([^\/]*)/(.*)$ https://%{HTTP_HOST}/ [NE,R=301]
+
+RewriteCond %{REQUEST_URI} ^/en\.html$
+RewriteRule ^/en\.html$ https://%{HTTP_HOST}/ [NE,R=301]
+
+# Mask the path, remove content if present
+RewriteCond %{REQUEST_URI} ^/content.*\.html$
+RewriteRule ^/content/([^\/]*)/([^\/]*)/(.*)$ https://%{HTTP_HOST}/$3 [NE,R=301]
+# Above removed for author instance, add on publisher instances
+
+
+
+
+# Rewrite rules applied to both author & www dispatcher
+#Remove the .html unless there is a selector
+RewriteCond %{REQUEST_URI} ^/en.*/[^./]+\.html$
+RewriteRule ^/(.*).html$ https://%{HTTP_HOST}/$1 [R=301,QSA]
+
+#Remove the .html for es unless there is a selector
+RewriteCond %{REQUEST_URI} ^/es.*/[^./]+\.html$
+RewriteRule ^/(.*).html$ https://%{HTTP_HOST}/$1 [R=301,QSA]
+
+#Re-add the .html for en before sending to publisher
+RewriteCond %{REQUEST_URI} ^/en.*/[^./]+$
+RewriteRule ^/(.*)$ /$1.html [PT,L,QSA]
+
+# Re-add the .html to es before sending to publisher
+RewriteCond %{REQUEST_URI} ^/es.*/[^./]+$
+RewriteRule ^/(.*)$ /$1.html [PT,L,QSA]
+
+
+# Check if www dispatcher & set rewrite rules for www dispatcher only
+
+#Allow caching of persistent queries
+RewriteCond %{REQUEST_URI} ^/graphql/execute.json
+RewriteRule ^/(.*)$ /$1;.json [PT,L]
+
+# Rewrite from root to /home
+RewriteCond %{REQUEST_URI} ^$
+RewriteRule ^$ /en.html [PT,L]
+
+# Rewrite from root slash to /home
+RewriteCond %{REQUEST_URI} ^/$
+RewriteRule ^/$ /en.html [PT,L]
+
+# Rewrite from root index to /home
+RewriteCond %{REQUEST_URI} ^/index.html$
+RewriteRule ^/index.html$ /en.html [PT,L]
+
+RewriteCond %{REQUEST_URI} ^/en$
+RewriteRule ^/en$ https://%{HTTP_HOST}/ [NE,R=301]
+
+RewriteCond %{REQUEST_URI} ^/en/$
+RewriteRule ^/en/$ https://%{HTTP_HOST}/ [NE,R=301]
+
+#####FILTERING RULES#####
+RewriteCond %{QUERY_STRING} ^p=([0-9][0-9]?)$
+RewriteRule (.*) $1.p-%1.html? [PT,L,ENV=r1:true]
+Header set Filter "d1-rule1" env=r1
+
+RewriteCond %{QUERY_STRING} ^filter=((?:(all_?|gardening_?|electrical_?|surge_?|personalelectronics_?|electricvehicle_?|electricalrepairs_?|electricalmaintenance_?|electricalsafety_?|appliances_?|appliancerepair_?|appliancemaintenance_?|kitchenappliances_?|washeranddryer_?|hvac_?|heating_?|heatingrepairs_?|boilermaintenance_?|furnacemaintenance_?|boilerrepairs_?|cooling_?|airconditioningrepairs_?|airconditioningmaintenance_?|indoorairquality_?|helpsupport_?|homemaintenance_?|waterplumbing_?|sewer_?|waterheater_?|waterlines_?|plumbingmaintenance_?|plumbingrepairs_?)*))&p=([0-9][0-9]?)$
+RewriteRule (.*) $1.filter-%1.p-%3.html? [PT,L,ENV=r2:true]
+Header set Filter "d1-rule2" env=r2
+
+RewriteCond %{QUERY_STRING} ^filter=((?:(all_?|gardening_?|electrical_?|surge_?|personalelectronics_?|electricvehicle_?|electricalrepairs_?|electricalmaintenance_?|electricalsafety_?|appliances_?|appliancerepair_?|appliancemaintenance_?|kitchenappliances_?|washeranddryer_?|hvac_?|heating_?|heatingrepairs_?|boilermaintenance_?|furnacemaintenance_?|boilerrepairs_?|cooling_?|airconditioningrepairs_?|airconditioningmaintenance_?|indoorairquality_?|helpsupport_?|homemaintenance_?|waterplumbing_?|sewer_?|waterheater_?|waterlines_?|plumbingmaintenance_?|plumbingrepairs_?)*))$
+RewriteRule (.*) $1.filter-%1.html? [PT,L,ENV=r3:true]
+Header set Filter "d1-rule3" env=r3
+
+RewriteCond %{QUERY_STRING} ^p=([0-9][0-9]?)&filter=((?:(all_?|gardening_?|electrical_?|surge_?|personalelectronics_?|electricvehicle_?|electricalrepairs_?|electricalmaintenance_?|electricalsafety_?|appliances_?|appliancerepair_?|appliancemaintenance_?|kitchenappliances_?|washeranddryer_?|hvac_?|heating_?|heatingrepairs_?|boilermaintenance_?|furnacemaintenance_?|boilerrepairs_?|cooling_?|airconditioningrepairs_?|airconditioningmaintenance_?|indoorairquality_?|helpsupport_?|homemaintenance_?|waterplumbing_?|sewer_?|waterheater_?|waterlines_?|plumbingmaintenance_?|plumbingrepairs_?)*))$
+RewriteRule (.*) $1.filter-%2.p-%1.html? [PT,L,ENV=r4:true]
+Header set Filter "d1-rule4" env=r4
+
+RewriteCond %{REQUEST_URI} ^(.*)resource-center.p-([0-9][0-9]?).html$
+RewriteRule (.*) $1 [PT,L,ENV=rw5:true]
+Header set Filter "d1-rule5" env=rw5
+
+RewriteCond %{REQUEST_URI} ^(.*)resource-center.filter-((?:(all_?|gardening_?|electrical_?|surge_?|personalelectronics_?|electricvehicle_?|electricalrepairs_?|electricalmaintenance_?|electricalsafety_?|appliances_?|appliancerepair_?|appliancemaintenance_?|kitchenappliances_?|washeranddryer_?|hvac_?|heating_?|heatingrepairs_?|boilermaintenance_?|furnacemaintenance_?|boilerrepairs_?|cooling_?|airconditioningrepairs_?|airconditioningmaintenance_?|indoorairquality_?|helpsupport_?|homemaintenance_?|waterplumbing_?|sewer_?|waterheater_?|waterlines_?|plumbingmaintenance_?|plumbingrepairs_?)*)).p-([0-9][0-9]?).html$
+RewriteRule (.*) $1 [PT,L,ENV=rw6:true]
+Header set Filter "d1-rule6" env=rw6
+
+RewriteCond %{REQUEST_URI} ^(.*)resource-center.filter-((?:(all_?|gardening_?|electrical_?|surge_?|personalelectronics_?|electricvehicle_?|electricalrepairs_?|electricalmaintenance_?|electricalsafety_?|appliances_?|appliancerepair_?|appliancemaintenance_?|kitchenappliances_?|washeranddryer_?|hvac_?|heating_?|heatingrepairs_?|boilermaintenance_?|furnacemaintenance_?|boilerrepairs_?|cooling_?|airconditioningrepairs_?|airconditioningmaintenance_?|indoorairquality_?|helpsupport_?|homemaintenance_?|waterplumbing_?|sewer_?|waterheater_?|waterlines_?|plumbingmaintenance_?|plumbingrepairs_?)*)).html$
+RewriteRule (.*) $1 [PT,L,ENV=rw7:true]
+Header set Filter "d1-rule7" env=rw7
+
+RewriteCond %{REQUEST_URI} ^(.*)resource-center.p-([0-9][0-9]?).filter-((?:(all_?|gardening_?|electrical_?|surge_?|personalelectronics_?|electricvehicle_?|electricalrepairs_?|electricalmaintenance_?|electricalsafety_?|appliances_?|appliancerepair_?|appliancemaintenance_?|kitchenappliances_?|washeranddryer_?|hvac_?|heating_?|heatingrepairs_?|boilermaintenance_?|furnacemaintenance_?|boilerrepairs_?|cooling_?|airconditioningrepairs_?|airconditioningmaintenance_?|indoorairquality_?|helpsupport_?|homemaintenance_?|waterplumbing_?|sewer_?|waterheater_?|waterlines_?|plumbingmaintenance_?|plumbingrepairs_?)*)).html$
+RewriteRule (.*) $1 [PT,L,ENV=r8:true]
+Header set Filter "d1-rule8" env=r8
+
+
+
+RewriteCond %{REQUEST_URI} ^(.*)resource-center.p-(.*) [OR]
+RewriteCond %{REQUEST_URI} ^(.*)resource-center.filter-(.*) [OR]
+RewriteCond %{QUERY_STRING} ^(.*)[?&]p=(.*) [OR]
+RewriteCond %{QUERY_STRING} ^(.*)[?&]filter=(.*)$
+RewriteRule ^ - [R=404,L]
+Header set Filter "d1-notfound"

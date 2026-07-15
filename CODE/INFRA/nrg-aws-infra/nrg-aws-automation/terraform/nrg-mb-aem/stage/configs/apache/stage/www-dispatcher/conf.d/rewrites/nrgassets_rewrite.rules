@@ -1,0 +1,3 @@
+#Allow caching of persistent queries,and enable dispatcher-level caching of the GraphQL Queries
+RewriteCond %{REQUEST_URI} ^/.*/graphql/execute.json
+RewriteRule ^/(.*)$ /$1;.json [PT,L]

@@ -1,0 +1,124 @@
+why VPC
+ IN corporate network or on-premise data centre:
+  no one on the internet see the data exchange between the application and the data base
+  no one from internet directly connect to the database
+corporate network provides a secure internal network protecting my resources, data and communication fromm external users
+
+Amazon VPC
+is our own isolated network in AWS cloud
+    Network traffic within a VPC is isolated ( not visible ) from all other amazon VPC'S
+Control all the traffic comming in and going outside a VPC
+(best practice) Create all your AWS resources ( compute, storage, databases etc ) within a VPC
+    Secure resources from unauthorized AND
+    enable secure communication between your cloud resources
+
+Need for VPC Subnets
+    Within vpc we can subnets
+    Different resources are created on cloud - databases, compute (EC2) etc
+    Each type of resource has its own access needs
+    Public Elastic LB are accessible from internet ( public resources )
+    Databases or EC2 instances should not be accessible from the internet
+        Only applications within your network (VPC) should be able to access them (private resources )
+    How do you seperate public resources from private resources inside a vpc?
+        Create different subnets for public and private resources
+            Resources in public subnet can be accessed from internet
+            Resources in a private subnet cannot be accessed from internet
+            But resources in public subnet can talk to resources in private subnet
+    VPC is created in a region
+    Each subnet is created in an Availability Zone
+
+By default we have 1 VPC and 4 subnets they have a subnet in every AZ 
+ All the (DEFAULT) SUBNETS are public subnets
+
+Subnets:
+Private Subnet
+Public Subnet
+
+Route table has associated with subnets
+
+Routing on internet
+    you have an IP address of a website you want to visit
+    there is no direct connection from your computer to the website
+    Internet is actually a set of routers routing traffic
+    Each router has a set of rules that help it decide the path to the destination IP Address
+
+Routing inside AWS
+    Route tables are used for routing
+    Route table can be associated with VPCs and Subnets
+    Each route table consists of set of rules called routes
+        Each route or routing rule has a destination and target
+        what range of addewsses should be routed to which target resource?
+    Route requests to VPC to local resources within the VPC
+    route all other IP to igw
+
+Public subnet Vs Private subnet
+
+Public Subnet
+    Communication allowed from subnet to internet
+    Communication allowed from internet to subnet
+Private Subnet
+    Communication NOT allowed from internet to subnet
+An Internet Gateway enables internet communication for subnets
+Any subnet which has a route to an internet gateway is called a public subnet
+Any subnet which does not have route to an internet gateway is called private subnet
+
+Nat Instance and Nat Gateway
+How do you allow instances in a private subnet to download software updates and security patches while denying inbound traffic from internet
+How do you allow instances in a private subnet to connect privately to other AWS services outside VPC
+Three Options
+    NAt Gateway: Managed Service
+    NAT Instance: install a EC2 instance with specific NAT AMI and configure as a gateway
+    Egress-only Internet Gateway:For IPV6 subnets.
+
+NAT GATEWAY AND nat instances are created in public subnets
+create a route of the private subnet is mapped to NAT gateway
+You need internet gateway 
+High Availability (Multi AZ )
+
+NACL 
+Security groups control traffic to a specific resource in a subnetHow about stopping traffic from even entering the Subnet
+NACL provides stateless firewall at subnet level
+Each subnet must be associated with NACL
+Default NACL allows all inbound and outbound trafficCustom created NACL denies all inbound and outbound traffic by default
+Rules have a priority number    
+    Lower number => higer priority
+
+SG Assigned to a specific instance / resource:  ,  ALLOW ONLY , stateful, return traffic is automatically allowed, rules 
+NACL configured for a subnet applies to traffic to all instances in a subnet , Both allow and deny rules, state less, you should explictly allow return traffic, Rules are prioritized
+
+VPC flow logs
+ Monitor network traffic
+ Troubleshoot connectivity issues ( NACL and/or Security groups misconfiguration )
+ Capture traffic going in and out of your VPC (network interfaces )
+ Can be created for 
+    A VPC
+    A subnet
+Publish logs to amazon cloudwatch logs or Amazon S3
+Flow log records contain Accept or Reject
+    Is traffic is permitted by security groups or network ACLs?
+
+VPC PEERING
+Connect VPCs belonging to same or different AWS accounts irrespective of the region of the VPC
+Allow private communication between the connected VPCsPeering uses a request/accept protocol    
+    Owner of requesting VPC sends a request 
+    Owner of the peer VPC has one week to accept
+you need to configure route table on both VPC 
+
+Connecting O Premise with AWS Direct connect and VPN
+You need to have Customet gate way on Premise and vpc gateway on aws and traffic is transwered via internet in encripted mode
+
+VPC Endpoints
+ Securely connect your VPC to another service.
+ Gateway Endpoints
+    Securely Connect to Amazon S3 and DynamoDB
+    endpoint serves as a target in your route table for trafficProvide access to endpoint ( endpoint, identity and resource polices)
+Interface endpoint  
+    Securely connect to AWS services Except for S3 and DynamoDB
+    Powered by private link (keeps traffic within AWS network)
+    Needs a elastic network interface (ENI)(ENTRY POINT FOR TRAFFIC) communication happens through ENI.
+    Avoid DDOS &MTM attacks traffic does not go through internet
+    Simple doesnot need internetgateway VPN or NAT.
+    
+
+--**********----**********---------**********---------*************-----------****************-------------------------***************************------------------------********************----------------*******************---------------*****************-----------------
+

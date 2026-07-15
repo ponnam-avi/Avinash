@@ -1,0 +1,65 @@
+# Rewrite rules applied to both author & www dispatcher
+RewriteCond %{REQUEST_URI} ^/en/index.html$
+RewriteRule ^/en/index.html$ https://%{HTTP_HOST}/ [R=301,QSA,L]
+
+RewriteCond %{REQUEST_URI} ^/en/$
+RewriteRule ^/en/$ https://%{HTTP_HOST}/ [R=301,QSA,L]
+
+RewriteCond %{REQUEST_URI} ^/en$
+RewriteRule ^/en$ https://%{HTTP_HOST}/ [R=301,QSA,L]
+
+RewriteCond %{REQUEST_URI} ^/es/index.html$
+RewriteRule ^/es/index.html$ https://%{HTTP_HOST}/es [R=301,QSA,L]
+
+RewriteCond %{REQUEST_URI} ^/es/$
+RewriteRule ^/es/$ https://%{HTTP_HOST}/es [R=301,QSA,L]
+
+RewriteCond %{REQUEST_URI} ^/es.html$
+RewriteRule ^/es.html$ https://%{HTTP_HOST}/es [R=301,QSA,L]
+
+#Remove the .html unless there is a selector
+RewriteCond %{REQUEST_URI} ^/en.*/[^./]+\.html$
+RewriteRule ^/(.*).html$ https://%{HTTP_HOST}/$1 [R=301,QSA]
+
+#Remove the .html for es unless there is a selector
+RewriteCond %{REQUEST_URI} ^/es.*/[^./]+\.html$
+RewriteRule ^/(.*).html$ https://%{HTTP_HOST}/$1 [R=301,QSA]
+
+#Re-add the .html for en before sending to publisher
+RewriteCond %{REQUEST_URI} ^/en.*/[^./]+$
+RewriteRule ^/(.*)$ /$1.html [PT,L,QSA]
+
+# Re-add the .html to es before sending to publisher
+RewriteCond %{REQUEST_URI} ^/es.*/[^./]+$
+RewriteRule ^/(.*)$ /$1.html [PT,L,QSA]
+
+
+# Check if www dispatcher & set rewrite rules for www dispatcher only
+
+#Allow caching of persistent queries
+RewriteCond %{REQUEST_URI} ^/graphql/execute.json
+RewriteRule ^/(.*)$ /$1;.json [PT,L]
+
+# Rewrite from root to /home
+RewriteCond %{REQUEST_URI} ^$
+RewriteRule ^$ /en.html [PT,L]
+
+# Rewrite from root slash to /home
+RewriteCond %{REQUEST_URI} ^/$
+RewriteRule ^/$ /en.html [PT,L]
+
+# Rewrite from root index to /home
+RewriteCond %{REQUEST_URI} ^/index.html$
+RewriteRule ^/index.html$ /en.html [PT,L]
+
+RewriteCond %{REQUEST_URI} ^/en$
+RewriteRule ^/en$ /en.html [PT,L]
+
+RewriteCond %{REQUEST_URI} ^/en/$
+RewriteRule ^/en/$ /en.html [PT,L]
+
+RewriteCond %{REQUEST_URI} ^/es$
+RewriteRule ^/es$ /es.html [PT,L]
+
+RewriteCond %{REQUEST_URI} ^/es/$
+RewriteRule ^/es/$ /es.html [PT,L]

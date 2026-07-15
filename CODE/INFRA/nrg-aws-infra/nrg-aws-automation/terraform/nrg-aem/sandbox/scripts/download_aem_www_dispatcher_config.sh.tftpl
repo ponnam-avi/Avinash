@@ -1,0 +1,77 @@
+#!/bin/bash
+httpd_dir=${httpd_dir}
+httpd_docroot_dirs=(${httpd_docroot_dirs})
+logs_directory=${logs_directory}
+s3_bucket=${s3_bucket}
+s3_aem_www_dispatcher_config_path=${s3_aem_www_dispatcher_config_path}
+s3_aem_www_dispatcher_config_location=$s3_bucket/$s3_aem_www_dispatcher_config_path
+publisher_fqdn=${publisher_fqdn}
+scriptname="$(basename "$0")"
+log_file="$${scriptname%.*}".log
+
+function log_event {
+  echo $1  >> $logs_directory/$log_file
+}
+
+log_event "##########"
+log_event "$(date) - Starting: $scriptname):"
+log_event "##########"
+
+  function create_directory {
+    arr=("$@")
+    for dir in "$${arr[@]}";
+      do
+        log_event "$i"
+        local mkdir_command="mkdir -p $dir"
+
+        log_event "mkdir command: $mkdir_command"
+        local result=`$mkdir_command`
+        if [ $? -ne 0 ]; then
+        log_event "Make directory $dir failed."
+        exit 1
+        fi
+      done
+  }
+
+
+function download_aem_dispatcher_config_files {
+  local command="`command -v aws`"
+  local aws_command="$command s3 cp s3://$s3_aem_www_dispatcher_config_location/ $httpd_dir/ --recursive"
+
+  log_event "Download command: $aws_command"
+  local result=`$aws_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -eq 0 ]; then
+    log_event "Downloading aem www dispatacher configs $s3_aem_www_dispatcher_config_location/ successful"
+  else
+    log_event "Downloading aem www dispatacher configs $s3_aem_www_dispatcher_config_location/ failed."
+    exit 1
+  fi
+}
+
+function update_publisher_fqdn {
+  
+  log_event "Updating publisher fqdn in dispatcher configurations"
+  sed -i "s/@@publisher_fqdn@@/$publisher_fqdn/g" $httpd_dir/conf/renders/default_renders.any
+
+}
+
+function set_permissions {
+  chmod -R 644 $httpd_dir/conf.d
+  chmod -R 644 $httpd_dir/conf
+}
+
+log_event "Create directories"
+create_directory "$${httpd_docroot_dirs[@]}"
+
+log_event "Downloading AEM WWW Dispatcher Config files"
+download_aem_dispatcher_config_files
+
+log_event "Updating Publisher fqdn corresponding to the WWW Dispatcher"
+update_publisher_fqdn
+
+log_event "Updating permissions on httpd directories"
+set_permissions
+
+log_event "##########"
+log_event "$(date) - Finished: $scriptname):"
+log_event "##########"

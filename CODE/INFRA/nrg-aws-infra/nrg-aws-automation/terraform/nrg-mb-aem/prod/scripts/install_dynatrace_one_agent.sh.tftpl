@@ -1,0 +1,61 @@
+#!/bin/bash
+download_dir=${download_dir}
+logs_directory=${logs_directory}
+network_zone=${network_zone}
+host_group=${host_group}
+installation_script=${installation_script}
+installation_url="https://cdo35687.live.dynatrace.com/api/v1/deployment/installer/agent/unix/default/latest?arch=x86&networkZone=$network_zone"
+dt_oneagent_download_dir=$download_dir/dt_oneagent
+api_token=${api_token}      
+dt_ca_cert_url=${dt_ca_cert_url}
+scriptname="$(basename "$0")"         
+log_file="$${scriptname%.*}".log
+
+(
+
+  function create_directory {
+    arr=("$@")
+    for dir in "$${arr[@]}";
+      do
+        echo "$i"
+        local mkdir_command="mkdir -p $dir"
+
+        echo "mkdir command: $mkdir_command"
+        local result=`$mkdir_command`
+        if [ $? -ne 0 ]; then
+        echo "Make install directory $dir failed."
+        exit 1
+        fi
+      done
+  }
+
+  function download_dt_oa_install_script {
+    echo "OneAgent download dir : $dt_oneagent_download_dir"  
+    echo "wget $installation_url --header="Authorization: Api-Token $api_token" -O $dt_oneagent_download_dir/$installation_script"
+    wget $installation_url --header="Authorization: Api-Token $api_token" -O $dt_oneagent_download_dir/$installation_script
+  }
+
+  function verify_signature {    
+    wget --directory-prefix=$dt_oneagent_download_dir $dt_ca_cert_url ; ( echo 'Content-Type: multipart/signed; protocol="application/x-pkcs7-signature"; micalg="sha-256"; boundary="--SIGNED-INSTALLER"'; echo ; echo ; echo '----SIGNED-INSTALLER' ; cat $dt_oneagent_download_dir/$installation_script ) | openssl cms -verify -CAfile $dt_oneagent_download_dir/dt-root.cert.pem > /dev/null
+  }
+
+  function install_dt_oa {
+    /bin/bash $dt_oneagent_download_dir/$installation_script --set-network-zone=$network_zone --set-host-group=$host_group
+  }
+
+  echo "Create directories"
+  directories_to_create=($dt_oneagent_download_dir)
+  create_directory "$${directories_to_create[@]}"
+
+  echo "Download Dynatrace OneAgent installation script"
+  download_dt_oa_install_script
+
+  echo "Verify Signature"
+  verify_signature
+
+  echo "Install Dynatrace OneAgent"
+  install_dt_oa
+
+  echo "Dynatrace OneAgent installation is complete."
+
+) 2>&1 | tee $logs_directory/$log_file

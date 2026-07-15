@@ -1,0 +1,97 @@
+# This stage is responsible for deploying Databricks Genie in the genie_config folder.
+# It is triggered under the following conditions:
+
+# - When there is a tag `dev` on any branch in the repository.
+# - When there is a pull request that targets the main branch.
+
+# The first step creates a tag `stage` on the source branch of the pull request.
+#    Tag `dev` is omitted because we give the developer to tag any working branch with dev.
+#    The tag `dev` triggers the pipeline deploying the DAGs to the Airflow development instance.
+# The second step installs the `nrg-orchestration` package from the Azure DevOps feed.
+# The third step creates or updates the databricks genie spaces.
+
+---
+
+jobs:
+  - job: deploy_to_gcp
+    steps:
+      - template: include-gcp-sdk-setup.yml
+        parameters:
+          ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+            gcp_project_id: $(GCP_PROJECT_ID_STAGE)
+            secretFileName: $(SECRET_FILE_NAME_STAGE)
+          ${{ elseif eq(variables['Build.SourceBranch'], 'refs/tags/stage') }}:
+            gcp_project_id: $(GCP_PROJECT_ID_STAGE)
+            secretFileName: $(SECRET_FILE_NAME_STAGE)
+          ${{ elseif eq(variables['Build.SourceBranchName'], 'main') }}:
+            gcp_project_id: $(GCP_PROJECT_ID_PROD)
+            secretFileName: $(SECRET_FILE_NAME_PROD)
+          ${{ elseif eq(variables['Build.SourceBranchName'], 'prod') }}:
+            gcp_project_id: $(GCP_PROJECT_ID_PROD)
+            secretFileName: $(SECRET_FILE_NAME_PROD)
+          ${{ else }}:
+            gcp_project_id: $(GCP_PROJECT_ID_DEV)
+            secretFileName: $(SECRET_FILE_NAME_DEV)
+
+      - checkout: self
+        persistCredentials: true
+
+      - script: |
+          git config --global user.name "EDACI"
+          git config --global user.email "EDACI@nrg.com"
+          git tag -f stage -m "$(System.PullRequest.SourceBranch)"
+          git push -f origin stage
+        workingDirectory: $(Build.SourcesDirectory)
+        condition: >
+          or (
+            eq(variables['System.PullRequest.TargetBranch'], 'refs/heads/main'),
+            eq(variables['System.PullRequest.TargetBranch'], 'refs/heads/prod')
+          )
+        displayName: "Tag stage"
+
+      - script: |
+          set -e
+          pip install nrg-orchestration --extra-index-url $PYPI_URL
+        displayName: "Install requirements"
+        env:
+          PYPI_URL: https://eda-artifact-feed:$(System.AccessToken)@pkgs.dev.azure.com/digital-it-apps/5673783d-474f-454b-8125-07d4db66ffe2/_packaging/eda-artifact-feed/pypi/simple/
+
+      - bash: |
+          set -e
+          if [[ "$(Build.Reason)" == "PullRequest"
+             && "$(System.PullRequest.TargetBranch)" == "refs/heads/main" ]]; then
+            echo "PR to main in script"
+            echo "##vso[task.setvariable variable=GCP_PROJECT_ID;isOutput=true]$(GCP_PROJECT_ID_STAGE)"
+
+          elif [[ "$(Build.Reason)" == "PullRequest"
+             && "$(System.PullRequest.TargetBranch)" == "refs/heads/prod" ]]; then
+            echo "PR to main in script"
+            echo "##vso[task.setvariable variable=GCP_PROJECT_ID;isOutput=true]$(GCP_PROJECT_ID_STAGE)"
+
+          elif [[ "$(Build.SourceBranchName)" == "main" ]] ; then
+            echo "Triggered from main branch"
+            echo "##vso[task.setvariable variable=GCP_PROJECT_ID;isOutput=true]$(GCP_PROJECT_ID_PROD)"
+
+          elif [[ "$(Build.SourceBranchName)" == "prod" ]]; then
+            echo "Triggered from prod branch"
+            echo "##vso[task.setvariable variable=GCP_PROJECT_ID;isOutput=true]$(GCP_PROJECT_ID_PROD)"
+
+          else
+            echo "PR to dev in script"
+            echo "##vso[task.setvariable variable=GCP_PROJECT_ID;isOutput=true]$(GCP_PROJECT_ID_DEV)"
+          fi
+        name: GCPEnvTarget
+        displayName: "Set GCP Environment Target"
+      - task: Bash@3
+        displayName: "Create/Update Databricks Genie Spaces"
+        name: databricks_genie_deploy
+        inputs:
+          targetType: "inline"
+          script: |
+            export CLOUD_ENV=GCP
+            export GOOGLE_APPLICATION_CREDENTIALS=$(secureFileDownload.secureFilePath)
+            gcloud config set project $(GCPEnvTarget.GCP_PROJECT_ID)
+            export GCP_PROJECT_ID=$(GCPEnvTarget.GCP_PROJECT_ID)
+            echo "GCP_PROJECT_ID=$GCP_PROJECT_ID"
+            set -e
+            deploy_db_genie # deploy databricks genie spaces

@@ -1,0 +1,143 @@
+parameters:
+- name: gcp_project_id           # This is the project id
+  type: string
+- name: cloud_run_service_name   # This is the name of the Cloud run name
+  type: string
+- name: region                   # This is the name of the region
+  type: string
+- name: secretFileName           # Docker login server ex: enterprise-chatbot
+  type: string
+- name: docker_repo_name         # The name of docker repository
+  type: string
+- name: docker_image_name        # Folder where the docker file exist
+  type: string
+- name: is_main_branch           # This is used to defined the tag of docker image
+  type: boolean
+
+steps:
+# Display parameters and variables
+- script: |
+    echo
+    echo Parameters
+    echo ==========
+    echo gcp_project_id : ${{parameters.gcp_project_id}}
+    echo secretFileName: ${{parameters.secretFileName}}
+    echo docker_repo_name: ${{parameters.docker_repo_name}}
+    echo docker_image_name: ${{parameters.docker_image_name}}
+    echo is_main_branch: ${{parameters.is_main_branch}}
+    echo cloud_run_service_name: ${{parameters.cloud_run_service_name}}
+    echo region: ${{parameters.region}}
+    echo
+  displayName: Show parameters and variables
+
+# Builds from the main branch are postfixed with -RELEASE
+# Builds from feature branches are postfixed with -SNAPSHOT
+- bash: |
+    if [[ "${{parameters.is_main_branch}}" == "True" ]]; then
+      DOCKER_TAG=RELEASE-$(Build.BuildId)
+    else
+      DOCKER_TAG=SNAPSHOT-$(Build.BuildId)
+    fi
+    echo "Version is $DOCKER_TAG"
+    echo "##vso[task.setvariable variable=dockerTag;isoutput=true]$DOCKER_TAG"
+  name: setVersionStep
+  displayName: 'Get Docker tag'
+
+#Downloading the secure file
+- task: DownloadSecureFile@1
+  name: secureFileDownload
+  displayName: 'Download secure file'
+  inputs:
+    secureFile: ${{ parameters.secretFileName }}
+
+#The authentication and deploy to be in a single task as the login should not persists some time while running over the pipeline
+- task: Bash@3
+  displayName: 'Shift 100% traffic to other tag'
+  inputs:
+    targetType: 'inline'
+    script: |
+      set -euo pipefail
+
+      SERVICE="${{ parameters.cloud_run_service_name }}"
+      REGION="${{ parameters.region }}"
+      PROJECT="${{ parameters.gcp_project_id }}"
+
+      # Auth & project
+      gcloud auth activate-service-account --key-file="$(secureFileDownload.secureFilePath)"
+      gcloud config set project "$PROJECT" >/dev/null
+      export GOOGLE_APPLICATION_CREDENTIALS="$(secureFileDownload.secureFilePath)"
+
+      # If previous stage set TARGET_TAG, use it; otherwise flip from the current active tag.
+      # NOTE: In Azure DevOps, '$(TARGET_TAG)' stays literal if unset; normalize that to empty.
+      PREV_TARGET_TAG="$(echo '$(TARGET_TAG)')"
+      if [[ "$PREV_TARGET_TAG" == '$(TARGET_TAG)' || -z "$PREV_TARGET_TAG" ]]; then
+        PREV_TARGET_TAG=""
+      fi
+
+      # --- Improved ACTIVE_TAG detection ---
+      # Get the full traffic configuration in a predictable JSON format
+      SERVICE_TRAFFIC_JSON=$(gcloud run services describe "$SERVICE" \
+        --region="$REGION" --project="$PROJECT" --format='json(status.traffic)')
+
+      # Parse the JSON to find the tag with 100% traffic
+      # This uses jq for robust parsing. Ensure jq is installed in your pipeline agent.
+      ACTIVE_TAG=$(echo "$SERVICE_TRAFFIC_JSON" | jq -r '
+        .status.traffic[]|
+        select(.percent == 100)|
+        .tag // ""
+      ') # Use // "" to ensure it returns an empty string if .tag is null or missing
+
+      echo "Detected active tag (via 100% traffic entry): '${ACTIVE_TAG:-<untagged>}'"
+
+      # Fallback: if the 100% entry itself is untagged, but a specific tag (blue/green) is *also* at 100%
+      # This handles the case where the primary 100% is implicit, but a tagged revision also gets 100%
+      if [[ -z "$ACTIVE_TAG" ]]; then
+        # Check explicitly if 'blue' or 'green' tag entries have 100% traffic
+        BLUE_PCT=$(echo "$SERVICE_TRAFFIC_JSON" | jq -r '.status.traffic[] | select(.tag == "blue").percent // 0')
+        GREEN_PCT=$(echo "$SERVICE_TRAFFIC_JSON" | jq -r '.status.traffic[] | select(.tag == "green").percent // 0')
+
+        if [[ "$BLUE_PCT" == "100" ]]; then
+          ACTIVE_TAG="blue"
+        elif [[ "$GREEN_PCT" == "100" ]]; then
+          ACTIVE_TAG="green"
+        fi
+      fi
+
+      echo "Final determined active tag: '${ACTIVE_TAG:-<untagged>}'"
+
+
+      # Decide the target tag
+      if [[ -n "$PREV_TARGET_TAG" ]]; then
+        TARGET_TAG="$PREV_TARGET_TAG"
+      elif [[ "$ACTIVE_TAG" == "blue" ]]; then
+        TARGET_TAG="green"
+      else # Default to blue if active is green, or if no active tag was found
+        TARGET_TAG="blue"
+      fi
+
+      echo "Calculated target tag: '${TARGET_TAG}'"
+
+      # --- Improved TARGET_REV detection ---
+      # Get the revision name associated with the TARGET_TAG
+      TARGET_REV=$(echo "$SERVICE_TRAFFIC_JSON" | jq -r \
+        ".status.traffic[] | select(.tag == \"${TARGET_TAG}\") | .revisionName // \"\"")
+
+      if [[ -z "$TARGET_REV" ]]; then
+        echo "ERROR: target tag '${TARGET_TAG}' does not exist or has no associated revision on service '$SERVICE'." >&2
+        echo "Current traffic configuration as JSON:"
+        echo "$SERVICE_TRAFFIC_JSON" | jq .
+        echo "--- END Current traffic JSON ---"
+        echo "Current traffic (table format for user):"
+        gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT" \
+          --format='table(status.traffic.tag,status.traffic.revisionName,status.traffic.percent,status.traffic.url)'
+        exit 1
+      fi
+
+      echo "Promoting tag '${TARGET_TAG}' (revision ${TARGET_REV}) to 100%..."
+      gcloud run services update-traffic "$SERVICE" \
+        --region="$REGION" --project="$PROJECT" \
+        --to-tags "${TARGET_TAG}=100"
+
+      echo "After shift:"
+      gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT" \
+        --format='table(status.traffic.tag,status.traffic.revisionName,status.traffic.percent,status.traffic.url)'

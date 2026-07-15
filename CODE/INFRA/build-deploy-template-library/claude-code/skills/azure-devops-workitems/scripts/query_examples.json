@@ -1,0 +1,121 @@
+{
+  "description": "Common WIQL query examples for REVEE project Azure DevOps work items",
+  "queries": {
+    "active_bugs": {
+      "description": "Get all active bugs in REVEE project",
+      "wiql": "SELECT [System.Id], [System.Title], [System.State], [System.AssignedTo], [System.CreatedDate] FROM WorkItems WHERE [System.WorkItemType] = 'Bug' AND [System.State] = 'Active' ORDER BY [System.CreatedDate] DESC"
+    },
+    "my_work_items": {
+      "description": "Get all work items assigned to me that are not closed",
+      "wiql": "SELECT [System.Id], [System.Title], [System.WorkItemType], [System.State] FROM WorkItems WHERE [System.AssignedTo] = @Me AND [System.State] <> 'Closed' ORDER BY [Microsoft.VSTS.Common.Priority] ASC"
+    },
+    "current_sprint": {
+      "description": "Get all work items in current sprint iteration",
+      "wiql": "SELECT [System.Id], [System.Title], [System.WorkItemType], [System.State], [System.AssignedTo] FROM WorkItems WHERE [System.IterationPath] UNDER @CurrentIteration ORDER BY [System.WorkItemType], [System.State]"
+    },
+    "pricing_module_issues": {
+      "description": "Get all issues related to pricing module",
+      "wiql": "SELECT [System.Id], [System.Title], [System.State], [System.Tags] FROM WorkItems WHERE ([System.AreaPath] UNDER 'REVEE\\Pricing' OR [System.Tags] CONTAINS 'pricing' OR [System.Title] CONTAINS 'pricing') AND [System.State] <> 'Closed'"
+    },
+    "pipeline_issues": {
+      "description": "Get all issues related to REVEE pipeline",
+      "wiql": "SELECT [System.Id], [System.Title], [System.State] FROM WorkItems WHERE ([System.AreaPath] UNDER 'REVEE\\Pipeline' OR [System.Tags] CONTAINS 'pipeline' OR [System.Title] CONTAINS 'pipeline') AND [System.State] <> 'Closed'"
+    },
+    "billing_periods_issues": {
+      "description": "Get all issues related to billing periods",
+      "wiql": "SELECT [System.Id], [System.Title], [System.State], [System.AssignedTo] FROM WorkItems WHERE [System.Title] CONTAINS 'billing period' AND [System.State] <> 'Closed'"
+    },
+    "high_priority": {
+      "description": "Get all high priority work items (Priority 1)",
+      "wiql": "SELECT [System.Id], [System.Title], [System.WorkItemType], [System.State], [System.AssignedTo] FROM WorkItems WHERE [Microsoft.VSTS.Common.Priority] = 1 AND [System.State] NOT IN ('Closed', 'Resolved') ORDER BY [System.CreatedDate] DESC"
+    },
+    "recent_bugs": {
+      "description": "Get bugs created in the last 30 days",
+      "wiql": "SELECT [System.Id], [System.Title], [System.State], [System.AssignedTo], [System.CreatedDate] FROM WorkItems WHERE [System.WorkItemType] = 'Bug' AND [System.CreatedDate] >= @Today - 30 ORDER BY [System.CreatedDate] DESC"
+    },
+    "unassigned_items": {
+      "description": "Get all unassigned active work items",
+      "wiql": "SELECT [System.Id], [System.Title], [System.WorkItemType], [System.State], [System.CreatedDate] FROM WorkItems WHERE [System.AssignedTo] = '' AND [System.State] = 'Active' ORDER BY [Microsoft.VSTS.Common.Priority] ASC"
+    },
+    "technical_debt": {
+      "description": "Get all technical debt items",
+      "wiql": "SELECT [System.Id], [System.Title], [System.State], [System.Tags] FROM WorkItems WHERE ([System.WorkItemType] = 'Technical Debt' OR [System.Tags] CONTAINS 'technical-debt') AND [System.State] <> 'Closed'"
+    },
+    "validation_errors": {
+      "description": "Get all work items tagged with validation error tags",
+      "wiql": "SELECT [System.Id], [System.Title], [System.State], [System.Tags] FROM WorkItems WHERE ([System.Tags] CONTAINS 'usage_mismatch' OR [System.Tags] CONTAINS 'data_validation' OR [System.Title] CONTAINS '[usage_mismatch]' OR [System.Title] CONTAINS '[data_validation]') AND [System.State] <> 'Closed'"
+    },
+    "flowmonth_issues": {
+      "description": "Get all issues related to flowmonth/calendarization",
+      "wiql": "SELECT [System.Id], [System.Title], [System.State], [System.AssignedTo] FROM WorkItems WHERE ([System.Title] CONTAINS 'flowmonth' OR [System.Title] CONTAINS 'calendariz' OR [System.Tags] CONTAINS 'flowmonth') AND [System.State] <> 'Closed'"
+    },
+    "user_stories_in_progress": {
+      "description": "Get all user stories currently in progress",
+      "wiql": "SELECT [System.Id], [System.Title], [System.State], [System.AssignedTo], [Microsoft.VSTS.Scheduling.StoryPoints] FROM WorkItems WHERE [System.WorkItemType] = 'User Story' AND [System.State] IN ('Active', 'Committed') ORDER BY [Microsoft.VSTS.Common.Priority] ASC"
+    },
+    "blocked_items": {
+      "description": "Get all blocked work items",
+      "wiql": "SELECT [System.Id], [System.Title], [System.WorkItemType], [System.State], [System.AssignedTo] FROM WorkItems WHERE [System.Tags] CONTAINS 'blocked' AND [System.State] NOT IN ('Closed', 'Resolved') ORDER BY [Microsoft.VSTS.Common.Priority] ASC"
+    },
+    "items_by_area_revee": {
+      "description": "Get all work items under REVEE area path",
+      "wiql": "SELECT [System.Id], [System.Title], [System.WorkItemType], [System.State], [System.AreaPath] FROM WorkItems WHERE [System.AreaPath] UNDER 'REVEE' AND [System.State] <> 'Closed' ORDER BY [System.AreaPath], [System.WorkItemType]"
+    }
+  },
+  "field_reference": {
+    "system_fields": {
+      "System.Id": "Work item ID",
+      "System.Title": "Work item title",
+      "System.Description": "Detailed description",
+      "System.WorkItemType": "Type (Bug, Task, User Story, etc.)",
+      "System.State": "Current state (New, Active, Resolved, Closed)",
+      "System.AssignedTo": "Assigned user email",
+      "System.CreatedBy": "Creator email",
+      "System.CreatedDate": "Creation timestamp",
+      "System.ChangedDate": "Last modified timestamp",
+      "System.AreaPath": "Area path hierarchy",
+      "System.IterationPath": "Sprint/iteration path",
+      "System.Tags": "Comma-separated tags"
+    },
+    "microsoft_vsts_fields": {
+      "Microsoft.VSTS.Common.Priority": "Priority (1=High, 4=Low)",
+      "Microsoft.VSTS.Common.Severity": "Severity for bugs",
+      "Microsoft.VSTS.Scheduling.StoryPoints": "Story points for user stories",
+      "Microsoft.VSTS.Scheduling.Effort": "Effort estimate",
+      "Microsoft.VSTS.Scheduling.RemainingWork": "Remaining work hours (Tasks only)",
+      "Microsoft.VSTS.Common.AcceptanceCriteria": "Acceptance criteria"
+    },
+    "custom_fields": {
+      "Custom.CompletedWork": "Completed work hours (Tasks only)"
+    }
+  },
+  "operators": {
+    "comparison": ["=", "<>", ">", "<", ">=", "<="],
+    "logical": ["AND", "OR", "NOT"],
+    "string": ["CONTAINS", "DOES NOT CONTAIN"],
+    "path": ["UNDER", "NOT UNDER"],
+    "membership": ["IN", "NOT IN"],
+    "special": ["@Me", "@Today", "@CurrentIteration", "@Project"]
+  },
+  "usage_examples": [
+    {
+      "description": "Query for active bugs",
+      "command": "python scripts/azure_client.py query \"SELECT * FROM WorkItems WHERE [System.WorkItemType] = 'Bug' AND [System.State] = 'Active'\""
+    },
+    {
+      "description": "Query using predefined template",
+      "note": "Use the 'active_bugs' query from this file",
+      "command": "python scripts/azure_client.py query \"SELECT [System.Id], [System.Title], [System.State], [System.AssignedTo], [System.CreatedDate] FROM WorkItems WHERE [System.WorkItemType] = 'Bug' AND [System.State] = 'Active' ORDER BY [System.CreatedDate] DESC\""
+    }
+  ],
+  "tips": [
+    "Use [System.AreaPath] UNDER 'REVEE' to get all items in REVEE area and sub-areas",
+    "Use @Me to filter by current user without hardcoding email",
+    "Use @Today - 7 to get items from last 7 days",
+    "@CurrentIteration gets items in the current sprint",
+    "ORDER BY clause is optional but recommended for consistent results",
+    "Use CONTAINS for partial string matching in Title, Description, or Tags",
+    "Combine multiple conditions with AND/OR for complex queries",
+    "Use NOT IN ('Closed', 'Resolved') to exclude completed items"
+  ]
+}

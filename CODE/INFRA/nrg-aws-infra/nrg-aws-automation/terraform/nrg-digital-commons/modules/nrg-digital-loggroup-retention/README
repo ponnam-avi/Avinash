@@ -1,0 +1,27 @@
+# nrg-private-bucket
+
+Module to create Log Group Retention Lambda Function
+
+## Inputs
+
+| Name | Description | Type | Default | Required |
+|------|-------------|------|---------|:--------:|
+| common\_name\_prefix | Common Name Prefix for Lambda function | `string` | n/a | yes |
+| cron\_expression | Cron Expression to schedule Lambda function | `string` | n/a | yes |
+| target\_id\_prefix | Target ID Prefix for CloudWatch Event Target creation | `string` | n/a | yes |
+| template\_filename | Source filename for the tempalte in nrg-digital-commons/lambdas/source folder | `string` | n/a | yes |
+| template\_file\_map | Parameter value map for the template file | `map(string)` | n/a | yes |
+| function\_name | Name of the Lambda function | `string` | n/a | yes |
+| execution\_role\_arn | Execution role arn for the Loggroup retention Lambda function | `string` | n/a | yes |
+| function\_handler\_name | Funciton handler name | `string` | n/a | yes |
+| function\_runtime | Function runtime environment e.g. nodejs16.x | `string` | nodejs16.x | no |
+| regions\_to\_scan | regions to scan environmental variable | `string` | us-east-1 | no |
+| retention\_days | Retention days for lambda function | `string` | 30 | no |
+| common\_tags | Lambda common tags | `string` | n/a | yes |
+| function\_tags | Lambda function tags | `string` | n/a | yes |
+
+## Outputs
+
+| Name | Description |
+|------|-------------|
+| qualified\_arn | Loggroup retention Lambda function's qualified arn |

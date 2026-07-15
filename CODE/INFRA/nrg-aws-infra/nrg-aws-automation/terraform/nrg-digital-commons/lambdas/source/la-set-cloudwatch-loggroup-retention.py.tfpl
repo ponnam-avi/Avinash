@@ -1,0 +1,131 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy of this
+# software and associated documentation files (the "Software"), to deal in the Software
+# without restriction, including without limitation the rights to use, copy, modify,
+# merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+# permit persons to whom the Software is furnished to do so.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+# PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+# HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+# OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+# SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+#
+# NOTES
+# This function would automatically set a desirable retention period for the existing/newly created CloudWatch log groups across different AWS regions
+ 
+import boto3
+import json
+from botocore.config import Config
+import logging
+import os
+import re
+ 
+ 
+# Appropriate logging
+LOGGER = logging.getLogger()
+LOGGER.setLevel(logging.INFO)
+logging.getLogger('boto3').setLevel(logging.CRITICAL)
+logging.getLogger('botocore').setLevel(logging.CRITICAL)
+ 
+# Log group name pattern to search in all log groups. ex: /aws/lambda/
+#log_group_name_patterns = ""
+log_group_name_patterns = [item.strip() for item in os.environ['LOG_GROUP_NAME_PATTERNS'].split(",") if item] 
+    
+    
+
+# Log group name avoid patterns to search in all log groups. ex: /aws/lambda/
+log_group_names_to_avoid = [item.strip() for item in os.environ['LOG_GROUP_NAMES_TO_AVOID'].split(",") if item] 
+
+ 
+# Specify the regions to scan its log groups and set retention period for
+# Valid values for REGIONS_TO_SCAN variable? Possible values are the regions’ codes, i.e., us-east-1, us-east-2, us-west-1
+regions = [item.strip() for item in os.environ['REGIONS_TO_SCAN'].split(",") if item] 
+ 
+# Specify the retention period in days
+# valid values? Possible values are: 1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1827,  2192, 2557, 2922, 3288, and 3653.
+RETENTION_PERIOD_IN_DAYS = int(os.environ.get('RETENTION_DAYS', 30))
+VALID_RETENTION_PERIOD_VALUES = [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1827, 2192, 2557, 2922, 3288, 3653]
+
+# Making sure we configure our boto3 client with a different Retry Configuration
+custom_config = Config(
+   retries = {
+      'max_attempts': 20,
+      'mode': 'adaptive'
+   }
+)
+ 
+def lambda_handler(event, context):
+    # log your environment variables
+    LOGGER.info(f"Regions to be scanned = {regions}")
+    LOGGER.info(f"Retention period to be set = {RETENTION_PERIOD_IN_DAYS}")
+    LOGGER.info(f"Log group name patterns is set = {log_group_name_patterns}")
+    LOGGER.info(f"Log group name avoid patterns is set = {log_group_names_to_avoid}")
+    
+    
+    # test retention period for a valid value
+    if RETENTION_PERIOD_IN_DAYS not in VALID_RETENTION_PERIOD_VALUES:
+        return {'statusCode': 200, 'body': '`RETENTION_PERIOD_IN_DAYS` is set to `' + str(RETENTION_PERIOD_IN_DAYS) + '`. Valid values are  1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1827, and 3653.'}
+    
+    # test the regions 
+    if not regions:
+        return {'statusCode': 200, 'body': 'No regions found in `REGIONS_TO_SCAN` variable. Have you configured it?'}
+    
+    avoid = re.compile('|'.join(log_group_names_to_avoid))
+    include = re.compile('|'.join(log_group_name_patterns))
+    
+    # Iterate through each region, setting boto3 client accordingly
+    for aws_region in regions:
+        client = boto3.client('logs',region_name=aws_region, config=custom_config)
+        paginator = client.get_paginator('describe_log_groups')
+        response_iterator = paginator.paginate( 
+        PaginationConfig={
+            'MaxItems': 999,
+            'PageSize': 50
+            }
+        )
+        for page in response_iterator:
+            retention = page['logGroups']
+            if retention is not None:
+                put_log_policy(retention, aws_region, client, avoid, include)
+            
+    return {'statusCode': 200, 'body': 'Process completed.'}
+    
+def put_log_policy(retention, aws_region, client, avoid, include):
+    """
+    Sets the retention policy for a list of log groups based on include/exclude patterns.
+    """
+    if retention is None:
+        return
+
+    for group in retention:
+        log_group_name = group.get('logGroupName')
+        if not log_group_name:
+            continue
+
+        if 'retentionInDays' in group:
+            LOGGER.info(f"Retention is already set for {log_group_name} LogGroup: {group['retentionInDays']} days in {aws_region}")
+            continue
+
+        # Determine if the log group should be skipped
+        if log_group_names_to_avoid and avoid.search(log_group_name):
+            LOGGER.info(f"Skipping {log_group_name} as it matches an avoid pattern.")
+            continue
+
+        # Determine if the log group should be included
+        if log_group_name_patterns and not include.search(log_group_name):
+            LOGGER.info(f"Skipping {log_group_name} as it does not match any include pattern.")
+            continue
+            
+        # If we reach here, we set the retention policy
+        try:
+            setretention = client.put_retention_policy(
+                logGroupName=log_group_name,
+                retentionInDays=RETENTION_PERIOD_IN_DAYS
+            )
+            LOGGER.info(f"Successfully set retention for {log_group_name} to {RETENTION_PERIOD_IN_DAYS} days in {aws_region}.")
+            LOGGER.debug(f"PutRetentionPolicy response: {setretention}")
+        except Exception as e:
+            LOGGER.error(f"Failed to set retention for {log_group_name} in {aws_region}: {e}")

@@ -1,0 +1,108 @@
+        ### non-www index.html to www url redirect  - START ###
+        RewriteCond %{HTTP_HOST} ^directenergy.com [NC]
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteRule ^(.*)$ https://www.%{HTTP_HOST} [R=301,L]
+        ### non-www index.html to www url redirect  - END ###
+
+        ### non-www to www url redirect  - START ###
+        RewriteCond %{HTTP_HOST} ^directenergy.com [NC]
+        RewriteCond %{REQUEST_URI} !^/index.html$
+        RewriteRule ^(.*)$ https://www.%{HTTP_HOST}%{REQUEST_URI} [R=301]
+        ### non-www to www url redirect  - END ###
+
+	RewriteMap  lc int:tolower
+        RewriteCond %{REQUEST_URI} [A-Z]
+        RewriteCond %{REQUEST_URI} !content/dam [NC]
+        RewriteCond %{REQUEST_URI} !graphql/execute.json [NC]
+        RewriteCond %{REQUEST_URI} !etc.clientlibs/ [NC]
+        RewriteCond %{REQUEST_URI} ^((?!coreimg).)*$ [NC]
+        RewriteRule (.*) ${lc:$1}.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/en/$
+        RewriteRule ^/en/$  /en/home.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/es/$
+        RewriteRule ^/es/$  /es/home.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/es$
+        RewriteRule ^/es$  /es/home.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} !language=
+        RewriteRule ^/index.html$  /en/home.html [PT,L]
+
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=EN
+        RewriteCond %{HTTP_COOKIE} !de_business=
+        RewriteCond %{HTTP_COOKIE} !isCustomer=
+        RewriteRule ^/index.html$  /en/home.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=ES
+        RewriteCond %{HTTP_COOKIE} !de_business=
+        RewriteCond %{HTTP_COOKIE} !isCustomer=
+        RewriteRule ^/index.html$  /es/home.html [PT,L]
+
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=EN
+        RewriteCond %{HTTP_COOKIE} de_business=East
+        RewriteCond %{HTTP_COOKIE} !isCustomer=
+        RewriteRule ^/index.html$  /en/midwest-northeast.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=EN
+        RewriteCond %{HTTP_COOKIE} de_business=Texas
+        RewriteCond %{HTTP_COOKIE} !isCustomer=
+        RewriteRule ^/index.html$  /en/texas.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=ES
+        RewriteCond %{HTTP_COOKIE} de_business=East
+        RewriteCond %{HTTP_COOKIE} !isCustomer=
+        RewriteRule ^/index.html$  /en/midwest-northeast.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=ES
+        RewriteCond %{HTTP_COOKIE} de_business=Texas
+        RewriteCond %{HTTP_COOKIE} !isCustomer=
+        RewriteRule ^/index.html$  /es/texas.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=EN
+        RewriteCond %{HTTP_COOKIE} !de_business=
+        RewriteCond %{HTTP_COOKIE} isCustomer=Y
+        RewriteRule ^/index.html$  /en/my-de.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=ES
+        RewriteCond %{HTTP_COOKIE} !de_business=
+        RewriteCond %{HTTP_COOKIE} isCustomer=Y
+        RewriteRule ^/index.html$  /es/my-de.html [PT,L]
+
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=EN
+        RewriteCond %{HTTP_COOKIE} de_business=East
+        RewriteCond %{HTTP_COOKIE} isCustomer=Y
+        RewriteRule ^/index.html$  /en/my-de-midwest-northeast.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=EN
+        RewriteCond %{HTTP_COOKIE} de_business=Texas
+        RewriteCond %{HTTP_COOKIE} isCustomer=Y
+        RewriteRule ^/index.html$  /en/my-de-texas.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=ES
+        RewriteCond %{HTTP_COOKIE} de_business=East
+        RewriteCond %{HTTP_COOKIE} isCustomer=Y
+        RewriteRule ^/index.html$  /en/my-de-midwest-northeast.html [PT,L]
+
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=ES
+        RewriteCond %{HTTP_COOKIE} de_business=Texas
+        RewriteCond %{HTTP_COOKIE} isCustomer=Y
+        RewriteRule ^/index.html$  /es/my-de-texas.html [PT,L]

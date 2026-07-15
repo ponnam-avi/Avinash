@@ -1,0 +1,50 @@
+serverless:
+ where do we deploy the application?
+ what kind of server?what os?
+ how do we take care of scaling the application?
+ how do we ensure that it is always avilable?
+ what if we don't need to worry about the servers and focus on building our application?
+
+serverless doesn't mean no server
+ serverless for me :
+    you don't worry about infracture
+    flexible scalingautomated high availability
+    pay for use
+        you don't have to provision servers or capacity
+        pay for the no: of requests
+    
+    world before lambda -elb with EC2 servers!
+    when we use AWS Lambda..
+        you don't worry about servers or scaling or availability
+        you only worry about your code
+        pay for what we use
+            no of requests
+            duration of requests
+            memory consumed while executing the requests
+    AWS Lambda supports multiple code
+        java 
+        go 
+        python
+        node.js
+        python
+    lambda event sources:
+     amazon api gateway
+     aws cognito
+     amazon dynamodb
+     cloudfront
+     aws step functions
+     kinesis
+     s3
+     simple que service (event)
+
+    use aws X-Ray to trace all the requests i mean you can review the flow frem where the request is comming and where it is ended.
+    using cloudwatch we can see the metrics
+    lambda is a stateless- store data to aws s3 or aws dyanamodb
+    500mb of non-persistent discspace(/tmp directory)
+    allocate memory in 64mb increments from 128 to 3gb
+        cost increases with memory
+        cpu power increases with memory allocated
+        1m free requests per month
+    monitor function executions through amazon cloudwatch
+    maximum allowed time for lambda is 900 sec default 3 sec
+    integrates with aws x-ray tracing, aws cloudwatch 

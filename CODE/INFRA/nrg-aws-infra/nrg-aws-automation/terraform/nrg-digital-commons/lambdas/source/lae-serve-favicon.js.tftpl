@@ -1,0 +1,79 @@
+import { S3 } from '@aws-sdk/client-s3';
+import https from 'https';
+import { Readable } from 'stream';
+
+const s3 = new S3({
+  region: 'us-east-1',
+});
+const TTL = ${TTLInMilliSecs};
+const keepAliveAgent = new https.Agent({ keepAlive: true });
+
+const opsBucket = '${OpsBucketPath}';
+const faviconIcoFile = '${FaviconIcoFile}';
+
+// Stream helper function to convert a readable stream to base64
+function streamToBase64(stream) {
+    return new Promise((resolve, reject) => {
+        const chunks = [];
+        stream.on('data', chunk => chunks.push(chunk));
+        stream.on('end', () => resolve(Buffer.concat(chunks).toString('base64')));
+        stream.on('error', reject);
+    });
+}
+
+// Function to fetch favicon.ico from S3
+async function fetchFaviconIcoFromS3() {
+    try {
+        console.log('Fetching file from S3:', faviconIcoFile);
+        const response = await s3.getObject({ Bucket: opsBucket, Key: faviconIcoFile });
+        if (response.Body instanceof Readable) {
+            console.log('File', faviconIcoFile, 'fetched successfully');
+            return streamToBase64(response.Body);
+        }
+    } catch (error) {
+        console.warn('File', faviconIcoFile, 'not found or access denied, skipping...');
+        return null; // Return null if file is not found or access is denied
+    }
+}
+
+// Caching logic for favicon.ico
+let faviconIco = null;
+function fetchFaviconIco() {
+    if (!faviconIco) {
+        faviconIco = fetchFaviconIcoFromS3();
+        setTimeout(() => { faviconIco = null; }, TTL); // Reset after TTL
+    }
+    return faviconIco;
+}
+
+// Lambda handler function
+export const handler = async (event) => {
+    const request = event.Records[0].cf.request;
+    const httpVersion = request.httpVersion;
+
+    try {
+        const faviconIcoBody = await fetchFaviconIco();
+
+        if (!faviconIcoBody) {
+            console.log('Favicon not available, passing request through');
+            return request;
+        }
+
+        console.log('Returning favicon.ico response');
+        return {
+            status: '200',
+            statusDescription: 'HTTP OK',
+            httpVersion,
+            body: faviconIcoBody,
+            bodyEncoding: 'base64',
+            headers: {
+                'cache-control': [{ key: 'Cache-Control', value: 'max-age=604800' }],
+                'content-type': [{ key: 'Content-Type', value: 'image/x-icon' }],
+                'x-lae-region': [{ key: 'x-lae-region', value: process.env.AWS_REGION }]
+            }
+        };
+    } catch (error) {
+        console.error('Unexpected error occurred:', error.message);
+        return request;
+    }
+};

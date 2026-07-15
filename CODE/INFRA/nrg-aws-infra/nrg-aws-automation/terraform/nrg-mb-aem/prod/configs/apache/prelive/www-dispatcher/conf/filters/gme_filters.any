@@ -1,0 +1,13 @@
+# Brand-specific filter additions for gme
+$include "../filters/default_filters.any"
+
+/0100
+{
+  /type "allow"
+  /url "/etc/cloudsettings.kernel.js/conf/gme/settings/cloudsettings/default/contexthub"
+}
+/0101
+{
+  /type "allow"
+  /url "/conf/gme/settings/wcm/segments.seg.js"
+}

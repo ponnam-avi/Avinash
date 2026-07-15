@@ -1,0 +1,104 @@
+#!/bin/bash
+download_dir=${download_dir}/maven
+logs_directory=${logs_directory}
+maven_fqdn=${maven_fqdn}
+maven_download_uri=${maven_download_uri}
+maven_version=${maven_version}
+maven_filename_base=${maven_filename_base}
+maven_base_dir=${maven_base_dir}
+manen_user=${manen_user}
+scriptname="$(basename "$0")"
+log_file="$${scriptname%.*}".log
+
+function log_event {
+  echo $1  >> $logs_directory/$log_file
+}
+
+function create_directory {
+  local mkdir_command="mkdir -p $download_dir"
+
+  log_event "mkdir command: $mkdir_command"
+  local result=`$mkdir_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -ne 0 ]; then
+    log_event "Make download directory $download_dir failed."
+    exit 1
+  fi
+}
+
+function download {
+  local command="`command -v wget`"
+  local wget_command="$command --directory-prefix=$download_dir https://$maven_fqdn/$maven_download_uri/$maven_version/binaries/$maven_filename_base-$maven_version-bin.tar.gz"
+
+  log_event "Download command: $wget_command"
+  local result=`$wget_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -ne 0 ]; then
+    log_event "Download of Maven file failed."
+    exit 1
+  fi
+}
+
+function extract {
+  local command="`command -v tar`"
+  local tar_command="$command xvfz $download_dir/$maven_filename_base-$maven_version-bin.tar.gz -C $maven_base_dir"
+
+  log_event "Extract Maven file command: $tar_command"
+  local result=`$tar_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -ne 0 ]; then
+    log_event "Extract Maven file failed"
+    exit 1
+  fi
+}
+
+function set_ownership {
+  local command="`command -v chown`"
+  local chown_command="$command -R $manen_user:$manen_user $maven_base_dir/$maven_filename_base-$maven_version"
+
+  log_event "Change ownership command: $chown_command"
+  local result=`$chown_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -ne 0 ]; then
+    log_event "Change ownership of ADO Maven directory failed"
+    exit 1
+  fi
+}
+
+function create_symlink {
+  local command="`command -v ln`"
+  local symlink_command="$command -s $maven_base_dir/$maven_filename_base-$maven_version $maven_base_dir/maven"
+
+  log_event "Symlink command: $symlink_command"
+  local result=`$symlink_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -ne 0 ]; then
+    log_event "Create symlink failed"
+    exit 1
+  fi
+}
+
+function create_config {
+  local command="`command -v mv`"
+  local mv_command="$command $maven_base_dir/$maven_filename_base-$maven_version/conf/settings.xml.nrg $maven_base_dir/$maven_filename_base-$maven_version/conf/settings.xml"
+
+  log_event "Update Maven config command: $mv_command"
+  local result=`$mv_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -ne 0 ]; then
+    log_event "Create maven config failed"
+    exit 1
+  fi
+}
+
+log_event "Create download directory"
+create_directory
+
+log_event "Downloading Maven"
+download
+
+log_event "Extracting Maven"
+extract
+
+log_event "Set ownership of Maven"
+set_ownership
+
+log_event "Create symlink"
+create_symlink
+
+log_event "Update Maven Config"
+create_config

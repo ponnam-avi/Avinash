@@ -1,0 +1,258 @@
+#!/bin/python
+import os
+from pickle import FALSE
+import sys
+import json
+import time
+from webbrowser import Elinks
+import requests
+from pprint import pprint
+
+instance_type = '${aem_instance_type}'
+package_base_dir = '${package_base_dir}'
+logs_directory='${logs_directory}'
+log_filename = os.path.splitext(os.path.basename(__file__))[0] + '.log'
+server = 'localhost'
+
+# Save default stdout and stderr
+old_stdout = sys.stdout
+old_stderr = sys.stderr
+
+# Open log file for all logs
+log_file = open(logs_directory + '/' + log_filename,'w')
+
+# Redirect stdout and stderr
+sys.stdout = log_file
+sys.stderr = log_file
+
+# Read aem-config.json
+with open(package_base_dir + '/' + 'aem-configs.json') as config_data_file:    
+    config_data = json.load(config_data_file)
+
+print('============')
+print('Configs Data:')
+print('============')
+pprint(config_data)
+
+# Read aem-packages.json
+with open(package_base_dir + '/' + 'aem-packages.json') as package_data_file:    
+    package_data = json.load(package_data_file)
+
+print('============')
+print('Package Data:')
+print('============')
+pprint(package_data)
+
+# Load variables from aem-configs.json
+aem_jvm_startup_wait_time = config_data['aem_configs']['aem_jvm_startup_wait_time']
+aem_startup_counter_timeout = config_data['aem_configs']['aem_startup_counter_timeout']
+aem_startup_sleep_time_interval = config_data['aem_configs']['aem_startup_sleep_time_interval']
+aem_user = config_data['aem_configs']['username']
+aem_pwd = config_data['aem_configs']['username']
+author_port = config_data['aem_configs']['author_port']
+publisher_port = config_data['aem_configs']['publisher_port']
+package_check_uri = config_data['aem_configs']['package_check_uri']
+package_upload_base_uri = config_data['aem_configs']['package_upload_base_uri']
+package_install_base_uri = config_data['aem_configs']['package_install_base_uri']
+bundle_base_uri = config_data['aem_configs']['bundle_base_uri']
+package_install_actions = config_data['aem_configs']['actions']
+
+
+###############
+# Start AEM Service Function
+###############
+def startAEM():
+    try:
+        #start AEM service
+        os.popen('systemctl start aem.service')
+        time.sleep(aem_jvm_startup_wait_time)
+        print('AEM service started successfully...')
+        
+    except OSError as ose:
+        print('Error while running the command', ose)
+   
+    pass
+
+
+###############
+# Upload Package Function
+###############
+def upload_package(port, filename):
+    datafile = filename
+    url = 'http://{}:{}/'.format(server,port)+package_upload_base_uri
+    print('Package Upload URL: ' + url)
+    form_data = dict(
+        file=(datafile, open(datafile, 'rb'), 'application/zip', dict()),
+        package=datafile.rstrip('.zip'),
+        force=(None, 'true'),
+        cmd=(None, 'upload')
+    )
+    print('Package Upload Form Data: ' + str(form_data))
+    resp = requests.post(url, auth=(aem_user, aem_pwd), files=form_data)
+    print('Upload Package Response Code: ' + str(resp.status_code))
+
+    if resp.status_code == 200:
+        print('Successfully uploaded package: ' + datafile)
+    else:
+        print('Package ' + datafile + ' upload failed. Error: ' + str(resp.status_code))
+
+    return
+
+
+###############
+# Install Package Function
+###############
+def install_package(port, filename, group):
+    datafile = filename
+    base_url = 'http://{}:{}/'.format(server,port)+package_install_base_uri
+    url = base_url + '/' + group + '/' + datafile
+    print('Package Install URL: ' + url)
+    form_data = dict(
+        cmd=(None, 'install')
+    )
+    print('Package Install Form Data: ' + str(form_data))
+    resp = requests.post(url, auth=(aem_user, aem_pwd), files=form_data)
+    resp_msg = json.loads(resp.text)
+    print('Install Package Response Code: ' + str(resp.status_code))
+
+    if resp_msg['success'] == True:
+        print('Successfully installed package: ' + datafile)
+    else:
+        print('Package ' + datafile + ' install failed. Error: ' + resp_msg['msg'])
+
+    return
+  
+
+###############
+# Install Bundle Function
+###############
+def install_bundle(port, filename):
+    datafile = filename
+    url = 'http://{}:{}/'.format(server,port)+bundle_base_uri
+    print('Install Bundle URL: ' + url)
+    form_data = dict(
+        bundlefile=(datafile, open(datafile, 'rb'), 'application/java-archive', dict()),
+        bundlestartlevel=(None, '20'),
+        action=(None, 'install')
+    )
+    print('Install Bundle Form Data: ' + str(form_data))
+    resp = requests.post(url, auth=(aem_user, aem_pwd), files=form_data)
+    print('Install Bundle Response Code: ' + str(resp.status_code))
+    return resp.status_code
+
+
+###############
+# Start Bundle Function
+###############
+def start_bundle(port, file_basename):
+    base_url = 'http://{}:{}/'.format(server,port)+bundle_base_uri
+    url = base_url + '/' + file_basename
+    print('Start Bundle URL: ' + url)
+    form_data = dict(
+        action=(None, 'start')
+    )
+    print('Start Bundle Form Data: ' + str(form_data))
+    resp = requests.post(url, auth=(aem_user, aem_pwd), files=form_data)
+    print('Start Bundle Response Code: ' + str(resp.status_code))
+    return resp.status_code
+
+
+###############
+# Check if AEM is UP!
+###############
+def is_aem_running(port):
+    i = 0
+    aem_http_response = 0
+    url = 'http://{}:{}/'.format(server,port)+package_check_uri
+
+    resp = requests.post(url, auth=(aem_user, aem_pwd))
+    aem_http_response = resp.status_code
+
+    while aem_http_response != 200:
+        resp = requests.post(url, auth=(aem_user, aem_pwd))
+        aem_http_response = resp.status_code
+        localtime = time.localtime()
+        result = time.strftime('%I:%M:%S %p', time.localtime())
+        print(str(result) + ' - AEM is not up - HTTP '+str(aem_http_response))
+        time.sleep(aem_startup_sleep_time_interval)    
+
+        if i == aem_startup_counter_timeout:
+            return False
+        
+        i = i+1    
+    else:
+        return True
+    
+
+# Check if AEM Service is running, and start if not
+aem_service_status = os.system('systemctl status aem')
+if aem_service_status != 0:
+    print('AEM service is down. Starting AEM...')
+    startAEM()
+
+
+# Set ports based on instance type  (author or publisher)
+if instance_type == 'author':
+    port = str(author_port)
+elif instance_type == 'publisher':
+    port = str(publisher_port)
+
+packages = package_data['aem_packages']
+
+sorted_packages = sorted(packages, key=lambda d: d['sequence'])
+for package in sorted_packages:
+    type = package['type']
+    name = package['name']
+    install_author = package['author']
+    install_publisher = package['publisher']
+    file_basename = package['file_basename']
+    filename = file_basename + '.' + package['file_extension']
+    package_dir = package_base_dir + '/' + package['path']
+    datafile = package_dir + '/' + filename
+    print('Processing Datafile: '+ datafile)
+    print('Sequence Number: ' + str(package['sequence']))
+    print('Instance Type: ' + instance_type)
+    print('Install on Author: ' + str(install_author))
+    print('Install on Publisher: ' + str(install_publisher))
+
+    if instance_type == 'author' and install_author == False:
+        print('Skipping package: ' + name)
+        continue
+
+    if instance_type == 'publisher' and install_publisher == False:
+        print('Skipping package: ' + name)
+        continue
+
+    if type == 'package':
+        if is_aem_running(port):
+            print('upload_package(' + port + ', ' + datafile + ')')
+            upload_package(port, datafile)
+        else:
+            print('AEM is Down - Abort')
+        
+        if is_aem_running(port):
+            print('install_package(' + port + ', ' + filename + ',' + package['group']+')')
+            install_package(port, filename, package['group'])
+        else:
+            print('AEM is Down - Abort')
+
+
+    elif type == 'bundle':
+        if is_aem_running(port):
+            print('install_bundle:(' + port + ', ' + datafile + ')')
+            install_bundle(port, datafile)
+        else:
+            print('AEM is Down - Abort')
+        
+        if is_aem_running(port):
+            print('start_bundle(' + port + ', ' + name + ')')
+            start_bundle(port, name)
+        else:
+            print('AEM is Down - Abort')
+
+# Clean up tasks
+config_data_file.close()
+package_data_file.close()
+log_file.close()
+sys.stdout = old_stdout
+sys.stderr = old_stderr

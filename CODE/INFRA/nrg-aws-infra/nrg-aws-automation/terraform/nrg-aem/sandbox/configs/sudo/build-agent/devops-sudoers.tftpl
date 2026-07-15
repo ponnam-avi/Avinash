@@ -1,0 +1,4 @@
+# NRG DevOps to allow sudo to webops service account
+%{ for ad_group in split(",", ad_groups) ~}
+${special_char}${ad_group} ALL=(root) /bin/su - ${ado_user}
+%{ endfor ~}

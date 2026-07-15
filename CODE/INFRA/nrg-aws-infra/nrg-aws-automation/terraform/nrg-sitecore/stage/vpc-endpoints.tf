@@ -1,0 +1,39 @@
+####################
+# Create VPC Endpoint for accessing SSM Parameter Store from VPC
+####################
+resource "aws_vpc_endpoint" "nrg_stage_ssm" {
+  vpc_id              = data.terraform_remote_state.nrg_stage_infrastructure_workspace.outputs.vpc_id
+  service_name        = "com.amazonaws.${local.aws_region}.ssm"
+  vpc_endpoint_type   = "Interface"
+  private_dns_enabled = true
+  security_group_ids  = [aws_security_group.sitecore_app_sg.id]
+  subnet_ids          = values(data.terraform_remote_state.nrg_stage_infrastructure_workspace.outputs.sitecore_app_subnets)
+
+  tags = merge(
+    local.common_tags,
+    {
+      Name           = "${local.common_name_prefix}-vpc-endpoint-ssm"
+      OWResourceName = "${local.ccoe_naming_standards.cloud_provider}-${local.common_name_prefix}-vpc-endpoint-ssm"
+    }
+  )
+}
+
+####################
+# Create VPC Endpoint for accessing Secrets Manager from VPC
+####################
+resource "aws_vpc_endpoint" "nrg_stage_secrets_mgr" {
+  vpc_id              = data.terraform_remote_state.nrg_stage_infrastructure_workspace.outputs.vpc_id
+  service_name        = "com.amazonaws.${local.aws_region}.secretsmanager"
+  vpc_endpoint_type   = "Interface"
+  private_dns_enabled = true
+  security_group_ids  = [aws_security_group.sitecore_app_sg.id]
+  subnet_ids          = values(data.terraform_remote_state.nrg_stage_infrastructure_workspace.outputs.sitecore_app_subnets)
+
+  tags = merge(
+    local.common_tags,
+    {
+      Name           = "${local.common_name_prefix}-vpc-endpoint-secrets-mgr"
+      OWResourceName = "${local.ccoe_naming_standards.cloud_provider}-${local.common_name_prefix}-vpc-endpoint-secrets-mgr"
+    }
+  )
+}

@@ -1,0 +1,194 @@
+why use multiple regions
+  latency issue resolution
+  global footprint expand services to customers world wide
+  data residency 
+    store data in specific geographic locations to meet regulations 
+  High Availability
+     reduce downtime by running apps in multiple regions
+  Disaster Recovery
+     Protect against regional failures (natural Disasters)
+
+
+
+Why Zones (Multiple)
+Instead of deploying application in multiple regions we can deploy in multipule zone to acheive high Availability
+    If most of our users is located in that particular region 
+    isolated locations within a region
+    zones in the same region are connected through low-latency links
+    increase availability and fault tolerance within the same region
+
+Region                                 vs                                          zone 
+seperate gegrapghic area                                                    isolated location within a region
+DR Data residency(gov policies to have the data)                            Protect against power outages, or fire in the building
+protect against (earthquakes floods)                                        high availability within the same region
+
+
+EC2 (Elastic compute cloud)
+   Virtual servers
+   data centres, applications are deployed to physical servers. like NRG Storybook         
+Create and manage lifecycle of EC2 instances
+Load balancing and auto scaling for multiple EC2 instances 
+attach storage (& network storage)   for am EC2 instances 
+Goal:
+    Setup EC2 instances as HTTP servers
+    Distribute load with load balancers
+
+Types of instances [40+ instance types]
+    compute [cpu,gpu]
+    memory 
+    disk[storage]
+    network for specific workloads
+
+
+Security Group [DEFAULT DENY] (virtual firewall to control incomming and outgoing traffic to/from AWS resources EC2, Databases etc)
+ No traffic is allowed by default through outside
+ in SG you can configure allow rules only, apart from those rules everything is DENY(we can't explictly deny from sg)
+ you can configure seperate rules for inbound and outbound traffic
+ you can assign multiple (up to 5) Security groups to your EC2 instances
+ SG are Stateful
+    if an outgoing request is allowed, the incomming response for it is automatically allowed.
+    if an incomming request is allowed,  outgoinging response for it is automatically allowed
+we can have limited number of rules to specific SG
+
+Bootstrapping with userdata
+    install os patches or software when an EC2 instance is launched only when launched if there are any systemctl commands you need to login and run incase of restart of the instance
+    in EC2 we can configure userdata to Bootstrap
+we have a launch template in EC2
+    Instead of creating the same ec2 instance multiple time we can configure a lunch template use that multiple times whenever required
+
+
+
+
+Load balancing
+
+   Elastic Load balancers (Managed AWS services)
+      auto scales to handle huge loads
+      LB can be public or Private
+      route traffic to only healthy instances (check health in loop)
+
+
+HTTP    VS  HTTPS   VS    TCP    VS  TLS   VS   UDP
+Computers use protocals to communicate                                                application(Layer 7)  [HTTP, HTTPS, SMTP]
+Multiple layers and multiple protocols                                                Transport layer(Layer 4) [TCP, TLS, UDP]
+Network layer - Transfer bits and bites
+    IP (internet Protocol): Transfer bytes. unreliable.
+Transport Layer:
+    TCP(Transmission Control) Reliability > Performance         {if 10 bites sent the receiver will check did they came in right order or not }
+    TLS (Transport Layer Security): Secure TCP                  {secure form of TCP IT is encripted tcp}
+    UDP (USER DATAGRAM Protocol): Performance > Reliability     {in case of video some missing bites are ok }
+application Layer: 
+    HTTP(Hypertext Transfer protocol): Stateless request response cycle
+    HTTPS: Secure HTTP (BY having certificates)
+    SMTP: Email Transfer Protocol
+    and a lot of others
+Types of Elastic Load balancers
+ Application Load balancers
+    HTTP/HTTPS - advanced routing hostbased, path based etc
+    Supports WebSockets
+    Scales Automatically based on demand-- AWS managed service.
+    Load balance between EC2 ECS WEBAPPLICATIONS LAMBDAS
+
+Network Load balancers
+     TCP/TLS and UDP
+Gateway Load balancers.
+ 
+ALB  (We can allow traffic from alb-sg to backend instances)
+Two types - Internet facing and Internal
+Routing- Host based(domain )
+Cross zone routing automatically availabile. cann't disable it.
+need SG 
+Target group.
+  target types
+    instance
+    IP
+    Lambda function
+  Protocol
+    HTTP/HTTPS
+    Port 
+  Health checks
+    Protocol
+    path
+ Adv Health checks
+   Healthy threshold
+   Unhealthy threshold
+   timeout
+   interval
+   success codes
+Having a 3 tier Architecture we can allow traffic only from application to a database and allow traffic only from ALB to application
+
+Listeners
+ Each LB have 1 or more listners for connection requests from client
+ Each Listner has 
+    a Protocol
+    a Port
+    a set of rules to route requests to targets
+Target groups
+ to group instances that ALB has to distrubute the load between
+    Attributes
+     Deregistration delay - How long should ELB wait before de-registering a target
+        LB stops routing new requests to a TG when you unregister it if there is a request in progress this setting ensures that LB gives IN-FLIGHT requests a chance to complete execution.
+        default 300 seconds( 5 min) you can increase to 1 hr (3600 sec) Also called as connection Draining
+    Slow start duration
+        if LB need some time to route traffic we can give it to warm up
+    Load balancing Algorithm
+        Round robin - one request to one server 
+        Least Outstanding requests - it will check how many requests are present based on that it will transfer to minimum requests 
+    Stickiness
+       it would maintain sessions..request from the same user to same instance 
+Mapping Listeners to target group
+ create a target group for each of microservices and route to targetgroup
+ if we have multiple TG using listner rules we route traffic to respective TG 
+
+
+ ALB Routing Conditions (Layer 7)
+
+Host-based: By domain name (e.g., api.domain.com → backend, web.domain.com → frontend).
+
+Path-based: By URL path (e.g., /images/* → storage, /api/v1/* → ECS target).
+
+HTTP Header: By standard or custom headers (e.g., X-User-Type: Premium → dedicated target).
+
+HTTP Method: By request type (e.g., GET → read-only target, POST → write target).
+
+Query String: By URL parameters (e.g., ?tier=enterprise → premium microservice).
+
+Source IP: By client IP or CIDR (e.g., Restrict /admin path to corporate VPN IP).
+
+lb can have multiple listners (protocol +port combinations)
+each listner can have multiple rules each routing to a target group based on request content
+
+
+Auto scaling groups
+ maintain configured number of instances (using periodic health checks)
+ Auto sca;e to adjust to load (scale in and scale out based on autoscaling policies)
+ ASG can launch On-Demand instances, Spot instances or both
+  Best Practice: use launch template
+
+Using Launch template create ASG
+    version of templatecombination of on demand and spot 
+    default vpc
+    availability zone
+    receive traffic from LB
+    configure scaling policiesscale between 1 and 10
+    based on cpu utilization or any 
+    target value
+    SNS to get notifies
+    can associate with LB,
+    check activity in ASG to get live updates
+ Autoscaling components
+ launch configuratiom
+    all config related settings
+    min/max and desires size
+    ec2 health checks by default optionally enable elb health check
+    auto scaling policies when and how autoscaling happen
+    scale based on schedule in automatic scaling based on schedule
+    scale based on demand create scaling policy (what to monitor?) and scaling action (what action )
+    scaling policy - background
+    two parts:
+        cloudwatch alarm (if cpu utilixation is >80%? or <60%)/
+        scaling action (+5 ec2 instances or -3 ec2 instances)
+    using cW alarm only this Auto scaling works 
+    launch template can't be edited , we can provide a new lauch template.
+    which instance is terminated first whan a scale-in happens default within constraints goal is to distrubute evenly across available AZs. next priority is to terminate older instances.
+    we can configure it as well termination policy..
+    frequent fluction sudden increase and sudden decrease in every minute.. by cloudwatch 300 sec

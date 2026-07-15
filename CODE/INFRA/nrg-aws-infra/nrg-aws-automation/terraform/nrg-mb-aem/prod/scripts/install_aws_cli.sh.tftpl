@@ -1,0 +1,84 @@
+#!/bin/bash
+download_dir=${download_dir}
+logs_directory=${logs_directory}
+awscli_url=${awscli_url}
+awscli_filename=${awscli_filename}
+awscli_install_dir=$download_dir/aws
+scriptname="$(basename "$0")"
+log_file="$${scriptname%.*}".log
+
+function log_event {
+  echo $1  >> $logs_directory/$log_file
+}
+
+function create_directory {
+  arr=("$@")
+  for dir in "$${arr[@]}";
+    do
+      echo "$i"
+      local mkdir_command="mkdir -p $dir"
+
+      echo "mkdir command: $mkdir_command"
+      local result=`$mkdir_command`
+      if [ $? -ne 0 ]; then
+      echo "Make install directory $dir failed."
+      exit 1
+      fi
+    done
+}
+
+function download_awscli {
+  local command="`command -v wget`"
+  local wget_command="$command --directory-prefix=$awscli_install_dir https://$awscli_url/$awscli_filename"
+
+  log_event "Download command: $wget_command"
+  local result=`$wget_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -eq 0 ]; then
+    log_event "Download of AWS CLI file successful."
+  else
+    log_event "Download of AWS CLI file failed."
+    exit 1
+  fi
+}
+
+function extract_awscli {
+  local command="`command -v unzip`"
+
+  log_event "Extracting AWS CLI:"
+  local unzip_command="$command $awscli_install_dir/$awscli_filename  -d $awscli_install_dir"
+  
+  log_event "Extract AWS CLI file command: $unzip_command"
+  local result=`$unzip_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -eq 0 ]; then
+    log_event "Extract AWS CLI successful"
+  else
+    log_event "Extract AWS CLI file failed"
+    exit 1
+  fi
+}
+
+function install_awscli {
+  local install_command="sh -c $awscli_install_dir/aws/install --update"
+
+  log_event "Install command: $install_command"
+  local result=`$install_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -eq 0 ]; then
+    log_event "Install AWS CLI successful"
+  else
+    log_event "Install AWS CLI failed"
+    exit 1
+  fi
+}
+
+echo "Create directories"
+directories_to_create=($download_dir $logs_directory)
+create_directory "$${directories_to_create[@]}"
+
+log_event "Downloading AWS CLI"
+download_awscli
+
+log_event "Extracting AWS CLI"
+extract_awscli
+
+log_event "Install AWS CLI"
+install_awscli

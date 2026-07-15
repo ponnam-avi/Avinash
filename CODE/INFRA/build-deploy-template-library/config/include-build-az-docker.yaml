@@ -1,0 +1,126 @@
+parameters:
+- name: connection_docker_registry # Login into the docker regisrty using this connection
+  type: string
+- name: docker_login_server        # Docker login server ex: enterprise-chatbot
+  type: string
+- name: docker_repository_name     # The name of docker repository
+  type: string
+- name: docker_file_path           # Folder where the docker file exist
+  type: string
+- name: is_main_branch             # This is used to defined the tag of docker image
+  type: boolean
+- name: orca_security_api_token    # For scaning of docker images this is the docken that is beening used.
+  type: string
+# - name: connection_az_rm_docker    # Docker connection that will get from pipeline variable
+#   type: string
+- name: orca_exception_file_path
+  type: string
+  default: ''
+- name: code_version               # The code version as we already having a standard to have code version python file in our main file when we will execute it will have the code version generated
+  type: string
+- name: artifactloop               #This is the loop parameter that we are getting from the other parameter which will give an object for looping multiple configs
+  type: object
+- name: artifactFolder             #Definingthe artifact folder to do artifact
+  type: string
+- name: archiveFile                #This parameter will decide on which folder structure this artifact shoule be done
+  type: string
+- name: targetPath                 #The target path for the artifact to be done once archived
+  type: string
+- name: buildcontext               # Where the application code is exist.
+  type: string
+steps:
+# Display parameters and variables
+- script: |
+    echo
+    echo Parameters
+    echo ==========
+    echo connection_docker_registry: ${{parameters.connection_docker_registry}}
+    echo docker_login_server: ${{parameters.docker_login_server}}
+    echo docker_repository_name: ${{parameters.docker_repository_name}}
+    echo docker_file_path: ${{parameters.docker_file_path}}
+    echo is_main_branch: ${{parameters.is_main_branch}}
+    echo orca_security_api_token: xxxxxxx
+    echo orca_exception_file_path: ${{parameters.orca_exception_file_path}}
+    echo code_version: ${{parameters.code_version}}
+    echo artifactFolder: ${{parameters.artifactFolder}}
+    echo archiveFile: ${{parameters.archiveFile}}
+    echo targetPath: ${{parameters.targetPath}}
+    echo buildcontext: ${{parameters.buildcontext}}
+    echo
+  displayName: Show parameters and variables
+    # echo connection_az_rm_docker: ${{parameters.connection_az_rm_docker}}
+# Builds from the main branch are postfixed with -RELEASE
+# Builds from feature branches are postfixed with -SNAPSHOT
+- bash: |
+    if [[ "${{parameters.is_main_branch}}" == "True" ]]; then
+      DOCKER_TAG=${{parameters.code_version}}-RELEASE-$(Build.BuildId)
+    else
+      DOCKER_TAG=${{parameters.code_version}}-SNAPSHOT-$(Build.BuildId)
+    fi
+    echo "Version is $DOCKER_TAG"
+    echo "##vso[task.setvariable variable=dockerTag;isoutput=true]$DOCKER_TAG"
+  name: setVersionStep
+  displayName: 'Get code version'
+
+# Build Docker image locally
+# The --no-cache refers not to build the image by using local docker layer cache
+- task: Docker@2
+  displayName: 'Build Docker image'
+  condition: succeeded()
+  inputs:
+    command: build
+    Dockerfile: $(Build.SourcesDirectory)/${{parameters.docker_file_path}}/DockerFile
+    repository: ${{parameters.docker_repository_name}}
+    tags: $(setVersionStep.dockerTag)
+    buildContext: ${{parameters.buildcontext}}
+    arguments: |
+       --no-cache
+
+# Scan the local Docker image
+- template: include-orca-scan.yml
+  parameters:
+    image_name: ${{parameters.docker_repository_name}}
+    image_tag: $(setVersionStep.dockerTag)
+    orca_security_api_token: ${{parameters.orca_security_api_token}}
+    exceptions_filepath: ${{parameters.orca_exception_file_path}}
+
+# Tag local Docker image so it can be pushed to a remote ACR
+- task: CmdLine@2
+  displayName: Tag Docker image
+  condition: succeeded()
+  inputs:
+    script: docker tag ${{parameters.docker_repository_name}}:$(setVersionStep.dockerTag) ${{parameters.docker_login_server}}/${{parameters.docker_repository_name}}:$(setVersionStep.dockerTag)
+
+# Push local Docker image to remote ACR
+# NOTE: Every few months this task will fail for no evident reason in ALL pipelines at the same time.
+# The error message will be as follows:
+#   ##[error]unauthorized: Invalid clientid or client secret
+# See https://stackoverflow.com/a/78306391/1199132
+# When this happens, edit the Docker Registry service connection in ADO (must be authenticated as the ADO CI account), and then hit save without making any changes.
+# Your pipeline should then work again.
+- task: Docker@2
+  displayName: 'Push Docker image'
+  condition: succeeded()
+  inputs:
+    command: push
+    containerRegistry: ${{parameters.connection_docker_registry}}
+    repository: ${{parameters.docker_repository_name}}
+    tags: $(setVersionStep.dockerTag)
+
+- ${{each artifact in parameters.artifactloop}}:
+  - task: ArchiveFiles@2
+    displayName: 'Zip config files ${{artifact}}'
+    condition: succeeded()
+    inputs:
+      rootFolderOrFile: '${{parameters.artifactFolder}}'
+      includeRootFolder: false
+      archiveFile: '${{parameters.archiveFile}}/$(setVersionStep.dockerTag)/config_vars.zip'
+
+      # Push config files to ADO pipeline artifacts
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publish pipeline artifacts ${{artifact}}'
+    condition: succeeded()
+    inputs:
+      targetPath: '${{parameters.targetPath}}'
+      publishLocation: 'pipeline'
+      artifact: ${{artifact}}

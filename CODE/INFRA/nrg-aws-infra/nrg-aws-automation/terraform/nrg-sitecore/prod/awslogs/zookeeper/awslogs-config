@@ -1,0 +1,15 @@
+[/var/log/zookeeper/zookeeper.log]
+datetime_format = %Y-%m-%d %H:%M:%S
+file = /var/log/zookeeper/zookeeper.log
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/log/zookeeper/zookeeper.log
+
+[/var/log/zookeeper/zookeeper.out]
+datetime_format = %Y-%m-%d %H:%M:%S
+file = /var/log/zookeeper/zookeeper.out
+buffer_duration = 5000
+log_stream_name = {instance_id}
+initial_position = end_of_file
+log_group_name = /var/log/zookeeper/zookeeper.out

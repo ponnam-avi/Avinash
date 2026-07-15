@@ -1,0 +1,24 @@
+        RewriteCond %{REQUEST_URI} ^/en/residential$
+        RewriteRule ^/en/residential$  /en/residential/electricity.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/en/residential/$
+        RewriteRule ^/en/residential/$  /en/residential/electricity.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/en/$
+        RewriteRule ^/en/$  /en/residential/electricity.html [PT,L]
+		
+        RewriteCond %{REQUEST_URI} ^/en$
+        RewriteRule ^/en$  /en/residential/electricity.html [PT,L]
+		
+		
+        RewriteCond %{REQUEST_URI} ^/es/residential$
+        RewriteRule ^/es/residential$  /es/residential/electricity.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/es/residential/$
+        RewriteRule ^/es/residential/$  /es/residential/electricity.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/es/$
+        RewriteRule ^/es/$  /es/residential/electricity.html [PT,L]	
+		
+        RewriteCond %{REQUEST_URI} ^/es$
+        RewriteRule ^/es$  /es/residential/electricity.html [PT,L]	

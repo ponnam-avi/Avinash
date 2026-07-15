@@ -1,0 +1,178 @@
+#!/bin/bash
+download_dir=${download_dir}/ado
+logs_directory=${logs_directory}
+ado_agent_name=$(hostname -s)
+ado_agent_fqdn=${ado_agent_fqdn}
+ado_agent_version=${ado_agent_version}
+ado_agent_filename_base=${ado_agent_filename_base}
+ado_agent_dir_prefix=${ado_agent_dir_prefix}
+ado_agent_count=${ado_agent_count}
+ado_base_dir=${ado_base_dir}
+ado_agent_dir="$ado_base_dir/$ado_agent_dir_prefix"
+ado_user=${ado_user}
+ado_pat_token=${ado_pat_token}
+ado_agent_pool=${ado_agent_pool}
+ado_url=${ado_url}
+ado_organization=${ado_organization}
+scriptname="$(basename "$0")"
+log_file="$${scriptname%.*}".log
+
+function log_event {
+  echo $1  >> $logs_directory/$log_file
+}
+
+function create_directory {
+  local mkdir_command="mkdir -p $download_dir"
+
+  log_event "mkdir command: $mkdir_command"
+  local result=`$mkdir_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -ne 0 ]; then
+    log_event "Make download directory $download_dir failed."
+    exit 1
+  fi
+}
+
+function create_agent_directory {
+  local command="`command -v mkdir`"
+
+  for (( i=1; i<=$ado_agent_count; i++ ))
+  do
+    log_event "Creating ADO Agent Directory: $i "
+    local create_dir_command="$command $ado_agent_dir-$i"
+    log_event "Create ADO Agent directory command: $create_dir_command"
+    
+    local result=`$create_dir_command 2>&1 >> $logs_directory/$log_file`
+    if [ $? -ne 0 ]; then
+      log_event "Create ADO Agent # $i directory failed."
+      exit 1
+    fi
+  done
+}
+
+function download_agent {
+  local command="`command -v wget`"
+  local wget_command="$command --directory-prefix=$download_dir https://$ado_agent_fqdn/agent/$ado_agent_version/$ado_agent_filename_base-$ado_agent_version.tar.gz"
+
+  log_event "Download command: $wget_command"
+  local result=`$wget_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -ne 0 ]; then
+    log_event "Download of ADO Agent file failed."
+    exit 1
+  fi
+}
+
+function extract_agent_download {
+  local command="`command -v tar`"
+
+  for (( i=1; i<=$ado_agent_count; i++ ))
+  do
+    log_event "Extracting ADO Agent: $i"
+    local tar_command="$command xvfz $download_dir/$ado_agent_filename_base-$ado_agent_version.tar.gz -C $ado_agent_dir-$i"
+    log_event "Extract ADO file command: $tar_command"
+
+    local result=`$tar_command 2>&1 >> $logs_directory/$log_file`
+    if [ $? -ne 0 ]; then
+      log_event "Extract ADO Agent # $i file failed"
+      exit 1
+    fi
+  done
+}
+
+function set_ownership {
+  local command="`command -v chown`"
+
+  for (( i=1; i<=$ado_agent_count; i++ ))
+  do
+    log_event "Change ownership of ADO Agent # $i directory"
+    local chown_command="$command -R $ado_user:$ado_user $ado_agent_dir-$i"
+    log_event "Change ownership command: $chown_command"
+
+    local result=`$chown_command 2>&1 >> $logs_directory/$log_file`
+    if [ $? -ne 0 ]; then
+      log_event "Change ownership of ADO Agent # $i directory failed"
+      exit 1
+    fi
+  done
+}
+
+function install_agent_dependencies {
+  # Only need to install OS dependencies one time and can run from 1st agent directory
+  local install_command="$ado_agent_dir-1/bin/installdependencies.sh"
+  
+  log_event "Install agent command: $install_command"
+  local result=`$install_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -ne 0 ]; then
+    log_event "Installing ADO dependencies failed"
+    exit 1
+  fi
+}
+
+function register_agent {
+  local command="`command -v sudo`"
+
+  for (( i=1; i<=$ado_agent_count; i++ ))
+  do
+    log_event "Register ADO Agent # $i"
+    local register_command="$command -u $ado_user $ado_agent_dir-$i/config.sh --unattended --url https://$ado_url/$ado_organization --auth pat --token $ado_pat_token --pool $ado_agent_pool --agent $ado_agent_name-$i --replace --acceptTeeEula"
+    log_event "Register agent command: $register_command"
+
+    local result=`$register_command 2>&1 >> $logs_directory/$log_file`
+    if [ $? -ne 0 ]; then
+      log_event "Register ADO Agent # $i failed"
+      exit 1
+    fi
+  done
+  }
+
+function create_service {
+  for (( i=1; i<=$ado_agent_count; i++ ))
+  do
+    cd $ado_agent_dir-$i
+    bash ./svc.sh install $ado_user 2>&1 >> $logs_directory/$log_file
+    
+    if [ $? -ne 0 ]; then
+      log_event "Create ADO Service for Agent # $i failed"
+      exit 1
+    fi
+  done
+}
+
+function start_service {
+  for (( i=1; i<=$ado_agent_count; i++ ))
+  do
+    cd $ado_agent_dir-$i
+    bash ./svc.sh start 2>&1 >> $logs_directory/$log_file
+
+    if [ $? -ne 0 ]; then
+      log_event "Start ADO service for Agent # $i  failed"
+      exit 1
+    fi
+  done
+}
+
+log_event "Create download directory"
+create_directory
+
+log_event "Create Agent dirctory"
+create_agent_directory
+
+log_event "Download ADO Agent"
+download_agent
+
+log_event "Extract ADO agent"
+extract_agent_download
+
+log_event "Set ownership of ADO agent"
+set_ownership
+
+log_event "Install agent dependencies"
+install_agent_dependencies
+
+log_event "Register agent"
+register_agent
+
+log_event "Create service"
+create_service
+
+log_event "Start agent"
+start_service

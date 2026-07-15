@@ -1,0 +1,30 @@
+# Remove trailing slash
+  RewriteCond %{REQUEST_URI} !/language-masters
+	RewriteCond %{REQUEST_URI} ^(.+)/$
+  RewriteRule ^ %1.html  [PT,L]
+   
+
+   RewriteCond %{REQUEST_URI} ^/content.*/en\.html$
+   RewriteRule ^/content/([^\/]*)/([^\/]*)/(.*)$ https://%{HTTP_HOST}/ [NE,R=301]
+
+   RewriteCond %{REQUEST_URI} ^/en\.html$
+   RewriteRule ^/en.html$ https://%{HTTP_HOST}/ [NE,R=301]
+
+  # Mask the path, remove content if present
+  RewriteCond %{REQUEST_URI} ^/content.*\.html$
+  RewriteRule ^/content/([^\/]*)/([^\/]*)/(.*)$ https://%{HTTP_HOST}/$3 [NE,R=301]
+  # Above removed for author instance, add on publisher instances
+
+ #####FILTERING RULES#####
+    RewriteCond %{QUERY_STRING} ^p=([0-9][0-9]?[0-9]?)$
+    RewriteRule (.*) $1.p-%1.html? [PT,L,ENV=r1:true]
+    Header set Filter "d1-rule1" env=r1
+
+    RewriteCond %{QUERY_STRING} ^p=(.*)
+    RewriteRule ^ - [R=404,L]
+
+
+# Rewrite logged-in users from /index.html to /en/customer.html
+RewriteCond %{REQUEST_URI} ^/index.html$
+RewriteCond %{HTTP_COOKIE} analyticsLastLoginState=LOGGED_IN
+RewriteRule ^/index.html$ /en/customer.html [PT,L]

@@ -1,0 +1,89 @@
+parameters:
+- name: connection_az_rm_target
+  type: string
+- name: environment
+  type: string
+- name: web_app_type
+  type: string
+- name: web_app_name
+  type: string
+- name: web_app_version
+  type: string
+- name: resource_group
+  type: string
+- name: service_plan
+  type: string
+- name: storage_account
+  type: string
+- name: subscription_name
+  type: string
+
+steps:
+# Display parameters and variables
+- script: |
+    echo
+    echo Parameters
+    echo ==========
+    echo connection_az_rm_target: ${{parameters.connection_az_rm_target}}
+    echo environment: ${{parameters.environment}}
+    echo web_app_type: ${{parameters.web_app_type}}
+    echo web_app_name: ${{parameters.web_app_name}}
+    echo web_app_version: ${{parameters.web_app_version}}
+    echo resource_group: ${{parameters.resource_group}}
+    echo service_plan: ${{parameters.service_plan}}
+    echo storage_account: ${{parameters.storage_account}}
+    echo subscription_name: ${{parameters.subscription_name}}
+    echo
+  displayName: Show parameters and variables
+
+- script: |
+    ls $(Pipeline.Workspace)/${{parameters.web_app_type}}/${{parameters.web_app_version}}
+  displayName: List downloaded artifacts
+
+# Extract config files
+- task: ExtractFiles@1
+  inputs:
+    archiveFilePatterns: $(Pipeline.Workspace)/${{parameters.web_app_type}}/${{parameters.web_app_version}}/config_vars.zip
+    destinationFolder: $(Pipeline.Workspace)/${{parameters.web_app_type}}/${{parameters.web_app_version}}/
+    cleanDestinationFolder: false
+    overwriteExistingFiles: true
+  displayName: Extract config files
+  condition: succeeded()
+
+# Initialize FA environment variables
+- bash: |
+    cd $(Pipeline.Workspace)/${{parameters.web_app_type}}/${{parameters.web_app_version}}
+    python -c "import config_vars_${{parameters.environment}}; env_vars = config_vars_${{parameters.environment}}.get_var_string('${{parameters.web_app_type}}'); print(f'##vso[task.setvariable variable=env_vars;]{env_vars}')"
+  displayName: 'Initialize FA environment variables'
+  condition: succeeded()
+
+# Upload FA environment variables
+- task: AzureCLI@2
+  displayName: 'Upload FA environment variables'
+  condition: succeeded()
+  inputs:
+    azureSubscription: ${{parameters.connection_az_rm_target}}
+    scriptType: bash
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      echo env_vars: $(env_vars)
+      env_vars_no_quotes=`echo $(env_vars) | sed -r 's/\"//g'`
+      echo env_vars_no_quotes: $env_vars_no_quotes
+      if [[ -n $env_vars_no_quotes ]]; then
+        echo Uploading web app environment variables: $(env_vars)
+        az functionapp config appsettings set \
+          --name ${{parameters.web_app_name}} \
+          --resource-group ${{parameters.resource_group}} \
+          --settings $(env_vars)
+      fi
+
+# Azure FA deploy
+- task: AzureWebApp@1
+  displayName: 'Azure Web App Deploy'
+  condition: succeeded()
+  inputs:
+    azureSubscription: ${{parameters.connection_az_rm_target}}
+    appType: 'webApp'
+    appName: ${{parameters.web_app_name}}
+    package: $(Pipeline.Workspace)/${{parameters.web_app_type}}/${{parameters.web_app_version}}/${{parameters.web_app_type}}.zip
+

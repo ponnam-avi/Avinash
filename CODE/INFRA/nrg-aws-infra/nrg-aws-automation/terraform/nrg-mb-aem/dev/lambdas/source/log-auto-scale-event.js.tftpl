@@ -1,0 +1,130 @@
+const { AutoScalingClient, CompleteLifecycleActionCommand } = require('@aws-sdk/client-auto-scaling');
+const { Route53Client, ListHostedZonesByNameCommand, ChangeResourceRecordSetsCommand } = require('@aws-sdk/client-route-53');
+const { EC2Client, DescribeTagsCommand, DescribeInstancesCommand } = require('@aws-sdk/client-ec2');
+
+exports.handler = async (event, context) => {
+    const region = event.region || process.env.AWS_REGION;
+    
+    if (!region) {
+        console.error("CRITICAL: AWS Region could not be determined from event or environment variables.");
+        throw new Error("AWS Region is undefined.");
+    }
+    
+    const autoscaling = new AutoScalingClient({ region });
+    const route53 = new Route53Client({ region });
+    const ec2 = new EC2Client({ region });
+    // Terraform template variables
+    const dnsName = '${DNSName}';
+    const eventDetail = event.detail;
+    const instanceId = eventDetail.EC2InstanceId;
+    const autoScalingGroupName = eventDetail.AutoScalingGroupName;
+    const lifecycleHookName = eventDetail.LifecycleHookName;
+    const lifecycleActionToken = eventDetail.LifecycleActionToken;
+    console.log('LogAutoScalingEvent: Deleting A record and completing lifecycle hook.');
+    console.log('Region:', region);
+    console.log('Instance ID:', instanceId);
+    console.log('Received event:', JSON.stringify(event, null, 2));
+    
+    try {
+        
+        const route53HostedZoneParams = {
+            DNSName: dnsName
+        };
+        const route53Results = await route53.send(new ListHostedZonesByNameCommand(route53HostedZoneParams));
+        
+        if (!route53Results.HostedZones || route53Results.HostedZones.length === 0) {
+            throw new Error('Route 53 hosted zone not found for DNSName: ' + dnsName);
+        }
+        const hostedZone = route53Results.HostedZones[0].Id;
+        const zoneID = hostedZone.split("/").pop(); 
+        
+        console.log('Hosted Zone ID found: ' + zoneID);
+        
+        const ec2TagParams = {
+            Filters: [
+                { Name: "resource-id", Values: [instanceId] },
+                { Name: "key", Values: ["hostname"] }
+            ]
+        };
+        const ec2TagResults = await ec2.send(new DescribeTagsCommand(ec2TagParams));
+        
+        // Safely access hostname
+        const hostnameTag = ec2TagResults.Tags.find(tag => tag.Key === 'hostname');
+        const hostname = hostnameTag ? hostnameTag.Value : null;
+        if (!hostname) {
+            throw new Error('Hostname tag not found for instance ' + instanceId + '. Cannot delete DNS record.');
+        }
+        console.log('Hostname found: ' + hostname);
+        
+        const ec2InstanceParams = {
+            InstanceIds: [instanceId]
+        };
+        const ec2InstanceResults = await ec2.send(new DescribeInstancesCommand(ec2InstanceParams));
+        
+        const instanceDetails = ec2InstanceResults.Reservations?.[0]?.Instances?.[0];
+        const ipAddress = instanceDetails?.PrivateIpAddress;
+        
+        if (!ipAddress) {
+            throw new Error('Private IP address not found for instance ' + instanceId + '. Cannot delete DNS record.');
+        }
+        console.log('Private IP Address found: ' + ipAddress);
+        // Construct FQDN
+        const fqdn = hostname.concat(".", dnsName);
+        console.log('FQDN to delete: ', fqdn);
+        // Delete Route 53 A Record (v3: use ChangeResourceRecordSetsCommand)
+        const route53Params = {
+            ChangeBatch: {
+                Changes: [
+                    {
+                        Action: "DELETE", 
+                        ResourceRecordSet: {
+                            Name: fqdn,
+                            ResourceRecords: [ { Value: ipAddress } ], 
+                            TTL: 60, 
+                            Type: "A"
+                        }
+                    }
+                ]
+            }, 
+            HostedZoneId: zoneID
+        };
+        const delRoute53RecordResults = await route53.send(new ChangeResourceRecordSetsCommand(route53Params));
+        console.log('Delete Route53 Results: ', delRoute53RecordResults);
+        // Complete Auto Scaling Lifecycle Action
+        const autoScaleParams = {
+            AutoScalingGroupName: autoScalingGroupName, 
+            LifecycleActionResult: 'CONTINUE', 
+            LifecycleHookName: lifecycleHookName, 
+            InstanceId: instanceId,
+            LifecycleActionToken: lifecycleActionToken
+        };
+        const autoScaleResults = await autoscaling.send(new CompleteLifecycleActionCommand(autoScaleParams));
+        console.log('Complete Lifecycle Action Results: ', autoScaleResults);
+        
+        return {
+            statusCode: 200,
+            body: JSON.stringify('SUCCESS: Deleted Route53 record and continued lifecycle hook.'),
+        };
+    } catch (err) {
+        // Error Completion of Lifecycle Hook 
+        console.error('ERROR processing event:', err.message, err.stack);
+        
+        try {
+            const errorScaleParams = {
+                AutoScalingGroupName: autoScalingGroupName, 
+                LifecycleActionResult: 'CONTINUE',
+                LifecycleHookName: lifecycleHookName, 
+                InstanceId: instanceId,
+                LifecycleActionToken: lifecycleActionToken
+            };
+            await autoscaling.send(new CompleteLifecycleActionCommand(errorScaleParams));
+            console.log('Completed lifecycle hook with CONTINUE despite an error in DNS cleanup.');
+        } catch (lifecycleErr) {
+            console.error('CRITICAL: Failed to complete lifecycle hook after primary error:', lifecycleErr.message);
+        }
+        return {
+            statusCode: 500,
+            body: JSON.stringify('ERROR: ' + err.message),
+        };
+    }
+};

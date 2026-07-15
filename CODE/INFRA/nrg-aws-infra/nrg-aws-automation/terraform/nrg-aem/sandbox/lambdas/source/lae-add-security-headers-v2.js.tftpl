@@ -1,0 +1,78 @@
+import { S3 } from '@aws-sdk/client-s3';
+import https from 'https';
+import { Readable } from 'stream';
+
+const s3 = new S3({
+  region: 'us-east-1',
+});
+const TTL = ${TTLInMilliSecs};
+const keepAliveAgent = new https.Agent({ keepAlive: true });
+
+const opsBucket = '${OpsBucketPath}';
+const httpHeadersJsonFile = '${HttpHeaderJsonFile}';
+
+// Stream helper function to convert a readable stream to a string
+function streamToString(stream) {
+    return new Promise((resolve, reject) => {
+        const chunks = [];
+        stream.on('data', chunk => chunks.push(chunk));
+        stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf-8')));
+        stream.on('error', reject);
+    });
+}
+
+// Function to fetch headers configuration from S3
+async function fetchHeadersFromS3() {
+    try {
+        console.log('Fetching file from S3:', httpHeadersJsonFile);
+        const response = await s3.getObject({ Bucket: opsBucket, Key: httpHeadersJsonFile });
+        if (response.Body instanceof Readable) {
+            const body = await streamToString(response.Body);
+            console.log('File', httpHeadersJsonFile, 'fetched successfully');
+            return JSON.parse(body).map(({ headerKey, headerValue }) => ({
+                headerKey,
+                headerValue
+            }));
+        }
+    } catch (error) {
+        console.warn('File', httpHeadersJsonFile, 'not found or access denied, skipping...');
+        return []; // Return empty array if file is not found or access is denied
+    }
+}
+
+// Caching logic for headers
+let httpHeaders = null;
+function fetchHeaders() {
+    if (!httpHeaders) {
+        httpHeaders = fetchHeadersFromS3();
+        setTimeout(() => { httpHeaders = null; }, TTL); // Reset after TTL
+    }
+    return httpHeaders;
+}
+
+// Lambda handler function
+export const handler = async (event) => {
+    const response = event.Records[0].cf.response;
+
+    if (!response || !response.headers) {
+        console.error('Invalid response format or missing headers');
+        return event.Records[0].cf.request;
+    }
+
+    const headers = response.headers;
+
+    try {
+        const httpHeadersList = await fetchHeaders();
+        for (const { headerKey, headerValue } of httpHeadersList) {
+            headers[headerKey.toLowerCase()] = [
+                { key: headerKey, value: headerValue }
+            ];
+        }
+
+        console.log('Modified headers successfully');
+        return response;
+    } catch (error) {
+        console.error('Unexpected error occurred:', error.message);
+        return event.Records[0].cf.request;
+    }
+};

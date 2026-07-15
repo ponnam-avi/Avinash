@@ -1,0 +1,48 @@
+parameters:
+  ManualSolutionName: ''
+
+jobs:
+- job: DetectSolution
+  displayName: Detect Solution
+  steps:
+  - checkout: self
+    clean: true
+    fetchDepth: 0
+
+  - task: PowerShell@2
+    name: SetVar
+    displayName: Detect Solution
+    inputs:
+      targetType: inline
+      script: |
+        $manualName = "${{ parameters.ManualSolutionName }}"
+        $targetSolution = ""
+
+        if (-not [string]::IsNullOrEmpty($manualName)) {
+            $targetSolution = $manualName
+        }
+        else {
+            git fetch origin main
+            $base = git merge-base HEAD origin/main
+            $changes = git diff --name-only $base HEAD
+
+            $detectedSolutions = @()
+
+            foreach ($file in $changes) {
+                $rootFolder = $file.Split('/')[0]
+                if (Test-Path "$rootFolder/environment") {
+                    if ($detectedSolutions -notcontains $rootFolder) {
+                        $detectedSolutions += $rootFolder
+                    }
+                }
+            }
+
+            if ($detectedSolutions.Count -ne 1) {
+                Write-Error "Invalid number of solutions detected."
+                exit 1
+            }
+
+            $targetSolution = $detectedSolutions[0]
+        }
+
+        Write-Host "##vso[task.setvariable variable=SolutionName;isOutput=true]$targetSolution"

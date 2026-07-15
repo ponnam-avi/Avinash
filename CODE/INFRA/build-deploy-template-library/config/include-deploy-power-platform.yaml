@@ -1,0 +1,32 @@
+parameters:
+  environmentName: ''
+  serviceConnection: ''
+  settingsFile: ''
+  SolutionName: ''
+
+jobs:
+- deployment: Deploy
+  environment: ${{ parameters.environmentName }}
+  strategy:
+    runOnce:
+      deploy:
+        steps:
+        - checkout: self
+
+        - task: DownloadBuildArtifacts@0
+          inputs:
+            buildType: current
+            downloadType: specific
+            downloadPath: $(System.ArtifactsDirectory)
+
+        - task: PowerPlatformToolInstaller@2
+
+        - task: PowerPlatformImportSolution@2
+          inputs:
+            authenticationType: PowerPlatformSPN
+            PowerPlatformSPN: ${{ parameters.serviceConnection }}
+            solutionInputFile: $(System.ArtifactsDirectory)/$(SolutionName)/$(SolutionName).zip
+            useDeploymentSettingsFile: true
+            deploymentSettingsFile: ${{ parameters.settingsFile }}
+            publishWorkflows: true
+            AsyncOperation: true

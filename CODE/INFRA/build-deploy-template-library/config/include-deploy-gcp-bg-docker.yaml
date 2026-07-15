@@ -1,0 +1,236 @@
+parameters:
+- name: gcp_project_id           # This is the name of the project
+  type: string
+# - name: gcp_project_id_docker          # This is the name of the project docker registory
+#   type: string
+- name: cloud_run_service_name   # This is the cloud run name
+  type: string
+- name: region                   # This is the name of the region
+  type: string
+- name: secretFileName           # Docker login server ex: enterprise-chatbot
+  type: string
+- name: docker_repo_name         # The name of docker repository
+  type: string
+- name: docker_image_name        # Folder where the docker file exist
+  type: string
+- name: configDirectory          # This is the location of the config file (Environment Variables)
+  type: string
+- name: environment              # This is the environment (Dev, Preprod and Prod)
+  type: string
+- name: ConfigVarsFunctionName   # This is the environment variables function
+  type: string
+- name: is_main_branch           # This is used to defined the tag of docker image
+  type: boolean
+- name: max_instances             # The maximum number of container instances
+  type: number
+  default: 10
+- name: min_instances             # The minimum number of container instances
+  type: number
+  default: 1
+- name: gcp_repo_project_id
+  type: string
+- name: repo_region
+  type: string
+
+steps:
+# Display parameters and variables
+- script: |
+    echo
+    echo Parameters
+    echo ==========
+    echo gcp_project_id : ${{parameters.gcp_project_id}}
+    echo secretFileName: ${{parameters.secretFileName}}
+    echo docker_repo_name: ${{parameters.docker_repo_name}}
+    echo docker_image_name: ${{parameters.docker_image_name}}
+    echo is_main_branch: ${{parameters.is_main_branch}}
+    echo cloud_run_service_name: ${{parameters.cloud_run_service_name}}
+    echo region: ${{parameters.region}}
+    echo gcp_repo_project_id: ${{parameters.gcp_repo_project_id}}
+    echo repo_region: ${{parameters.repo_region}}
+    echo
+  displayName: Show parameters and variables
+
+# Builds from the main branch are postfixed with -RELEASE
+# Builds from feature branches are postfixed with -SNAPSHOT
+- bash: |
+    if [[ "${{parameters.is_main_branch}}" == "True" ]]; then
+      DOCKER_TAG=RELEASE-$(Build.BuildId)
+    else
+      DOCKER_TAG=SNAPSHOT-$(Build.BuildId)
+    fi
+    echo "Version is $DOCKER_TAG"
+    echo "##vso[task.setvariable variable=dockerTag;isoutput=true]$DOCKER_TAG"
+  name: setVersionStep
+  displayName: 'Get Docker tag'
+
+#Downloading the secure file
+- task: DownloadSecureFile@1
+  name: secureFileDownload
+  displayName: 'Download secure file'
+  inputs:
+    secureFile: ${{ parameters.secretFileName }}
+
+- task: Bash@3
+  displayName: 'Authenticate with GCP'
+  inputs:
+    targetType: 'inline'
+    script: |
+      gcloud auth activate-service-account --key-file=$(secureFileDownload.secureFilePath)
+      gcloud auth configure-docker ${{ parameters.region }}-docker.pkg.dev --quiet
+- task: Bash@3
+  displayName: 'Getting the active tag'
+  inputs:
+    targetType: 'inline'
+    script: |
+      # Get the current active tag with 100% traffic
+      gcloud auth activate-service-account --key-file="$(secureFileDownload.secureFilePath)"
+      gcloud config set project "${{ parameters.gcp_project_id }}"
+      export GCP_PROJECT_ID=$(gcloud config get-value project)
+      echo "GCP_PROJECT_ID: $GCP_PROJECT_ID"
+      SERVICE_JSON=$(gcloud run services describe ${{ parameters.cloud_run_service_name }} --project $GCP_PROJECT_ID  --region="${{ parameters.region }}" --format=json)
+      echo $SERVICE_JSON
+      # Extract active tag (100% traffic)
+      
+      ACTIVE_TAG=$(echo "$SERVICE_JSON" | sed -n '/"status":/,/}]/p' | tr -d '[:space:]' | grep -o '{[^}]*}' | grep '"percent":100' | sed -n 's/.*"tag":"\([^"]*\)".*/\1/p' | head -n 1)
+
+      echo "Active traffic tag: $ACTIVE_TAG"
+      echo "Active traffic tag: ${ACTIVE_TAG:-<none>}"
+
+      # Handle case when ACTIVE_TAG is empty or null
+      if [[ -z "${ACTIVE_TAG}" ]]; then
+        echo "No active tag with 100% traffic found. Defaulting to 'blue'"
+        TARGET_TAG="blue"
+      else
+        if [[ "${ACTIVE_TAG}" == "blue" ]]; then
+          TARGET_TAG="green"
+        else
+          TARGET_TAG="blue"
+        fi
+      fi
+      echo "Target tag for new revision: $TARGET_TAG"
+- script: |
+    gcloud auth activate-service-account --key-file="$(secureFileDownload.secureFilePath)"
+    gcloud config set project "${{ parameters.gcp_project_id }}"
+    export GCP_PROJECT_ID=$(gcloud config get-value project)
+    echo "GCP_PROJECT_ID: $GCP_PROJECT_ID"
+    export GOOGLE_APPLICATION_CREDENTIALS="$(secureFileDownload.secureFilePath)"
+    cd ${{parameters.configDirectory}}
+
+    # Fetch service description
+    SERVICE_JSON=$(gcloud run services describe ${{ parameters.cloud_run_service_name }} --region="${{ parameters.region }}" --format=json)
+
+    # Extract active tag (100% traffic)
+    
+    ACTIVE_TAG=$(echo "$SERVICE_JSON" | sed -n '/"status":/,/}]/p' | tr -d '[:space:]' | grep -o '{[^}]*}' | grep '"percent":100' | sed -n 's/.*"tag":"\([^"]*\)".*/\1/p' | head -n 1)
+
+    echo "Active traffic tag: ${ACTIVE_TAG:-<none>}"
+
+    # Determine TEST_TAG and TEST_URL
+    if [[ -z "$ACTIVE_TAG" ]]; then
+      echo "No active tag with 100% traffic found. Defaulting to 'blue'"
+      TEST_TAG="blue"
+    else
+      if [[ "$ACTIVE_TAG" == "blue" ]]; then
+        TEST_TAG="green"
+      else
+        TEST_TAG="blue"
+      fi
+    fi
+
+    ls -l
+    Environment=${{parameters.environment}}
+      echo $Environment
+      if [ "$Environment" = "dev" ]; then
+        echo "Running tasks for DEV environment..."
+        configName="config_vars_dev"
+
+      elif [ "$Environment" = "preprod" ]; then
+        echo "Running tasks for PREPROD environment..."
+        configName="config_vars_preprod"
+
+      elif [ "$Environment" = "prod" ]; then
+        echo "Running tasks for PROD environment..."
+        configName="config_vars_prod"
+
+      else
+        echo "Unknown environment: '$ENVIRONMENT' (normalized: '$ENV')"
+        exit 2
+      fi
+      echo $configName
+      formatted_env_vars=$(python3 -c "import $configName as config; envs = config.env_variables['${{parameters.ConfigVarsFunctionName}}']; print(','.join(f'{k}={v}' for k, v in envs.items()))")
+      echo "$formatted_env_vars"
+    gcloud config set project "${{ parameters.gcp_project_id }}"
+    export GCP_PROJECT_ID=$(gcloud config get-value project)
+    echo "GCP_PROJECT_ID: $GCP_PROJECT_ID"
+
+    gcloud run deploy ${{parameters.cloud_run_service_name}} \
+    --image=${{parameters.repo_region}}-docker.pkg.dev/${{parameters.gcp_repo_project_id}}/${{ parameters.docker_repo_name }}/${{ parameters.docker_image_name }}:$(setVersionStep.dockerTag) \
+    --region="${{ parameters.region }}" \
+    --platform=managed \
+    --min-instances=${{ parameters.min_instances }} \
+    --max-instances=${{ parameters.max_instances }} \
+    --tag=$TEST_TAG \
+    --set-env-vars="$formatted_env_vars" \
+    --no-traffic
+
+    echo "Deployed new revision with tag '$TARGET_TAG'"
+              
+    # Export TARGET_TAG to Azure DevOps or similar
+    echo "##vso[task.setvariable variable=TARGET_TAG]$TARGET_TAG"
+
+  displayName: Deploy to inactive revision with 0% traffic
+
+# - script: |
+#     # Authenticate to GCP
+#     gcloud auth activate-service-account --key-file="$(secureFileDownload.secureFilePath)"
+#     gcloud config set project "${{ parameters.gcp_project_id }}"
+#     export GCP_PROJECT_ID=$(gcloud config get-value project)
+#     echo "GCP_PROJECT_ID: $GCP_PROJECT_ID"
+#     export GOOGLE_APPLICATION_CREDENTIALS="$(secureFileDownload.secureFilePath)"
+#     # Fetch service description
+#     SERVICE_JSON=$(gcloud run services describe ${{ parameters.cloud_run_service_name }} --region="${{ parameters.region }}" --format=json)
+#     echo $SERVICE_JSON
+#     # Extract active tag (100% traffic)
+    
+#     ACTIVE_TAG=$(echo "$SERVICE_JSON" | sed -n '/"status":/,/}]/p' | tr -d '[:space:]' | grep -o '{[^}]*}' | grep '"percent":100' | sed -n 's/.*"tag":"\([^"]*\)".*/\1/p' | head -n 1)
+
+#     echo "Active traffic tag: ${ACTIVE_TAG:-<none>}"
+
+#     # Determine TEST_TAG and TEST_URL
+#     if [[ -z "$ACTIVE_TAG" ]]; then
+#       TEST_TAG="blue"
+#     else
+#       if [[ "$ACTIVE_TAG" == "blue" ]]; then
+#         TEST_TAG="green"
+#       else
+#         TEST_TAG="blue"
+#       fi
+#     fi
+
+#     TEST_URL=$(echo "$SERVICE_JSON" | grep -A2 "\"tag\": *\"$TEST_TAG\"" | grep "\"url\"" | cut -d'"' -f4)
+
+
+#     echo "Testing root URL of tag '$TEST_TAG': $TEST_URL"
+
+#     if [[ -z "$TEST_URL" ]]; then
+#       echo "No URL found for tag '$TEST_TAG'. Exiting."
+#       exit 1
+#     fi
+
+#     # Generate an identity token for authentication
+#     ID_TOKEN=$(gcloud auth print-identity-token)
+#     HEALTHCHECK_URL="${TEST_URL%/}/health"
+#     echo "The healthchecck URL for the tag: $HEALTHCHECK_URL"
+#     # Run health check on root URL with authentication
+#     STATUS=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${ID_TOKEN}" "$HEALTHCHECK_URL")
+
+#     echo "Received HTTP Status: $STATUS"
+
+#     if [ "$STATUS" != "200" ]; then
+#       echo "Health check failed for tag '$TEST_TAG'"
+#       exit 1
+#     fi
+
+#     echo "Health check passed for tag '$HEALTHCHECK_URL'"
+#   displayName: Authenticated Test URL of inactive revision
+

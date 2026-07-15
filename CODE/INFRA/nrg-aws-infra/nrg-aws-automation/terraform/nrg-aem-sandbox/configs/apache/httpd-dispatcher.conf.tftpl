@@ -1,0 +1,9 @@
+<IfModule disp_apache2.c>
+    DispatcherConfig conf/${dispatcher_type}-dispatcher.any
+    LogLevel dispatcher:warn
+    LogFormat "%t \"%m %%{dispatcher:uri}e%q %H\" %%{dispatcher:status}e %%{dispatcher:cache}e [%%{dispatcher:backend}e] %%{ms}Tms" dispatcher
+    CustomLog "logs/${dispatcher_type}-dispatcher.log" dispatcher "expr=%%{HANDLER} == 'dispatcher-handler'"
+    DispatcherDeclineRoot Off
+    DispatcherUseProcessedURL On
+    DispatcherPassError 0
+</IfModule>

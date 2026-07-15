@@ -1,0 +1,122 @@
+# Lint the code to ensure it meets NRG standards, the function
+# `scan_repo` will create a Pull Request meesage with the required
+# changes.
+
+---
+parameters:
+  - name: REQUIREMENTS_DEV_TXT_PATH
+    type: string
+    default: ""
+
+jobs:
+  - job: "CheckCodeChanges"
+    displayName: "Check yaml, toml, and python code changes"
+    steps:
+      - checkout: self
+        persistCredentials: true
+
+      - bash: |
+          set -e
+          echo "Source branch name: $(Build.SourceBranchName)"
+          echo "Build reason: $(Build.Reason)"
+
+          # 1. Determine the diff target and GCP Project based on the build context
+          DIFF_TARGET=""
+
+          if [[ "$(Build.Reason)" == "PullRequest" ]]; then
+            echo "Build triggered by a Pull Request."
+            TARGET_BRANCH_NAME="$(System.PullRequest.TargetBranch)"
+
+            # Format as 'origin/branch' for diffing
+            DIFF_TARGET="origin/${TARGET_BRANCH_NAME#refs/heads/}"
+
+            # Fetch the target branch to ensure it's available to diff against
+            git fetch origin ${TARGET_BRANCH_NAME#refs/heads/} --depth=1
+            echo "Changes will be deployed to STAGE environment."
+          else
+            echo "Build triggered by a push to a feature branch or tag: $(Build.SourceBranchName)."
+            # For feature branches, compare against the main branch to see all changes.
+            DIFF_TARGET="HEAD~"
+          fi
+
+          # 2. Calculate the list of changed files
+          # We are interested in .py, .yaml, and .toml files.
+          # The `|| true` prevents the script from failing if git diff returns no files.
+          GIT_DIFF_FILES=$(git diff --name-only "${DIFF_TARGET}" | grep -E '\.(py|yaml|toml)$' || true)
+
+          # 3. Log the changed files and set output variables
+          if [[ -z "$GIT_DIFF_FILES" ]]; then
+            echo "No relevant file changes detected."
+          else
+            echo "Detected changed files:"
+            # Use sed to indent for readability in logs
+            echo "${GIT_DIFF_FILES}" | sed 's/^/  - /'
+          fi
+
+          # Convert newlines to %0A for multiline Azure DevOps variables
+          GIT_DIFF_FILES_FOR_VAR="${GIT_DIFF_FILES//$'\n'/'%0A'}"
+
+          echo "##vso[task.setvariable variable=Files;isOutput=true]${GIT_DIFF_FILES_FOR_VAR}"
+
+        name: GitDiff
+        displayName: "Git Diff Files"
+
+      - bash: |
+          set -e
+          echo "${GIT_DIFF_FILES}" | sed 's/^/  - /'
+
+          MATCH_COUNT=$(echo "$GIT_DIFF_FILES" | grep -E '.py|.yaml' | wc -l)
+
+          echo "Match count: $MATCH_COUNT"
+          if [[ $MATCH_COUNT -gt 0 ]]; then
+            echo "Changes detected in Python or YAML files."
+            echo "##vso[task.setvariable variable=CODE_CHANGED;isOutput=true]true"
+          else
+            echo "No changes detected in Python or YAML files."
+            echo "##vso[task.setvariable variable=CODE_CHANGED;isOutput=true]false"
+          fi
+        name: check_changes
+        displayName: "Check Python code changes"
+        env:
+          GIT_DIFF_FILES: $(GitDiff.Files)
+
+  - job: "LintJob"
+    dependsOn: "CheckCodeChanges"
+    condition: eq(dependencies.CheckCodeChanges.outputs['check_changes.CODE_CHANGED'], 'true')
+    variables:
+      - group: SHIFT_LEFT_SECURITY_SCAN_CONFIG_VG
+    steps:
+      - checkout: self
+        persistCredentials: true
+
+      - script: |
+          echo "Pull target branch changes if PR build."
+          if [[ "$(Build.Reason)" == "PullRequest" ]]; then
+            echo "Build triggered by a Pull Request."
+            git pull origin $(System.PullRequest.TargetBranch)
+          fi
+
+      - script: |
+          set -e
+          echo "install nrg-ado and dev dependencies"
+          echo "Extra index url: $PIP_EXTRA_INDEX_URL"
+          pip install nrg-ado --extra-index-url $PIP_EXTRA_INDEX_URL
+          if [ -n "${{ parameters.REQUIREMENTS_DEV_TXT_PATH }}" ] && [ -f "${{ parameters.REQUIREMENTS_DEV_TXT_PATH }}" ]; then
+            pip install -r "${{ parameters.REQUIREMENTS_DEV_TXT_PATH }}" \
+                        --extra-index-url $PIP_EXTRA_INDEX_URL
+          fi
+          scan_repo
+        displayName: "Scan Repo"
+        env:
+          CLOUD_ENV: GCP
+          PIP_EXTRA_INDEX_URL: https://eda-artifact-feed:$(System.AccessToken)@pkgs.dev.azure.com/digital-it-apps/5673783d-474f-454b-8125-07d4db66ffe2/_packaging/eda-artifact-feed/pypi/simple/
+          ADO_TOKEN: $(System.AccessToken)
+          SYSTEM_COLLECTIONURI: $(System.CollectionUri)
+          SYSTEM_TEAMPROJECT: $(System.TeamProject)
+          SYSTEM_TEAMPROJECTID: $(System.TeamProjectId)
+          BUILD_SOURCESDIRECTORY: $(Build.SourcesDirectory)
+          BUILD_REPOSITORY_ID: $(Build.Repository.Id)
+          SYSTEM_PULLREQUEST_PULLREQUESTID: $(System.Pullrequest.PullrequestId)
+          BUILD_BUILDID: $(Build.BuildId)
+          BUILD_SOURCEVERSION: $(Build.SourceVersion)
+          ORCA_SECURITY_API_TOKEN: $(ORCA_SECURITY_API_TOKEN)

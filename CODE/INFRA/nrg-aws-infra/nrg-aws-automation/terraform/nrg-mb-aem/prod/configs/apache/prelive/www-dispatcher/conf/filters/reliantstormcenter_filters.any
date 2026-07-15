@@ -1,0 +1,25 @@
+# Brand-specific filter additions for reliantstormcenter
+$include "../filters/default_filters.any"
+
+/0100
+{
+  /type "allow"
+  /url "/etc/cloudsettings.kernel.js/conf/reliantstormcenter/settings/cloudsettings/default/contexthub"
+}
+/0101
+{
+  /type "allow"
+  /url "/conf/reliantstormcenter/settings/wcm/segments.seg.js"
+}
+/0102
+{
+  /type "allow"
+  /url "/content/reliantstormcenter/api/newsletter/jcr:content/subscription.json"
+}
+/0103
+{
+  /type "allow"
+  /method "GET"
+  /extension 'json'
+  /url "/content/reliantstormcenter/api/enrollment/jcr:content/content.*"
+}

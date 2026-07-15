@@ -1,0 +1,16 @@
+
+        RewriteMap  lc int:tolower
+        RewriteCond %{REQUEST_URI} [A-Z]
+        RewriteCond %{REQUEST_URI} !content/dam [NC]
+        RewriteCond %{REQUEST_URI} !graphql/execute.json [NC]
+        RewriteCond %{REQUEST_URI} !etc.clientlibs/ [NC]
+        RewriteRule (.*) ${lc:$1}.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/en/$
+        RewriteRule ^/en/$  /en/home.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} !language=
+        RewriteRule ^/index.html$  /en/home.html [PT,L]
+
+

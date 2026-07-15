@@ -1,0 +1,22 @@
+parameters:
+  SolutionName: ''
+
+jobs:
+- job: Build
+  displayName: Build Solution
+  steps:
+  - checkout: self
+
+  - task: PowerPlatformToolInstaller@2
+
+  - task: PowerPlatformPackSolution@2
+    inputs:
+      action: Pack
+      solutionSourceFolder: '$(Build.SourcesDirectory)/${{ parameters.SolutionName }}'
+      solutionOutputFile: '$(Build.ArtifactStagingDirectory)/${{ parameters.SolutionName }}.zip'
+      solutionType: Managed
+
+  - task: PublishBuildArtifacts@1
+    inputs:
+      PathtoPublish: $(Build.ArtifactStagingDirectory)
+      ArtifactName: '${{ parameters.SolutionName }}'

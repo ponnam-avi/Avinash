@@ -1,0 +1,6 @@
+
+/url "/libs/granite/dispatcher/content/vanityUrls.html"
+/file "/var/www/html/content/vanity_urls"
+
+#30 minute cache on publisher
+/delay 1800

@@ -1,0 +1,37 @@
+[MASTER]
+init-hook='import sys, os; sys.path.append(os.getcwd())'
+
+[MESSAGES CONTROL]
+# Enable the message, report, category or checker with the given id(s). You can
+# either give multiple identifier separated by comma (,) or put this option
+# multiple time.
+#enable=
+
+# Disable the message, report, category or checker with the given id(s). You
+# can either give multiple identifier separated by comma (,) or put this option
+# multiple time (only on the command line, not in the configuration file where
+# it should appear only once).
+# C0111 - Missing %s docstring
+# W0703 - Catching too general exception Exception
+# W1203 - Use lazy % formatting in logging functions (logging-fstring-interpolation)
+# W1201: Use lazy % formatting in logging functions (logging-not-lazy)
+# W0511: TODO: import module-nonspark (fixme)
+# C0209 - consider-using-f-string
+# R0801 - similar lines in 2 files
+# R0903 - too few public methods
+# R0913 - Too many arguments
+disable=C0111,W0703,C0209,R0903,R0801,R0913,W1203,W0511,W1201
+
+[FORMAT]
+# Maximum number of characters on a single line.
+max-line-length=120
+
+[DESIGN]
+# Maximum number of attributes for a class (see R0902).
+max-attributes=20
+
+max-branches=15
+max-locals=25
+
+[VARIABLES]
+additional-builtins=dbutils,spark

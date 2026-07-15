@@ -1,0 +1,65 @@
+#!/bin/bash
+httpd_dir=${httpd_dir}
+logs_directory=${logs_directory}
+s3_bucket=${s3_bucket}
+s3_aem_www_dispatcher_module_path=${s3_aem_www_dispatcher_module_path}
+s3_aem_www_dispatcher_module_location=$s3_bucket/$s3_aem_www_dispatcher_module_path
+module_name=${module_name}
+scriptname="$(basename "$0")"
+log_file="$${scriptname%.*}".log
+
+function log_event {
+  echo $1  >> $logs_directory/$log_file
+}
+
+log_event "##########"
+log_event "$(date) - Starting: $scriptname):"
+log_event "##########"
+
+function download_aem_dispatcher_module_files {
+  local command="`command -v aws`"
+  local aws_command="$command s3 cp s3://$s3_aem_www_dispatcher_module_location/ $httpd_dir/modules/ --recursive"
+
+  log_event "Download command: $aws_command"
+  local result=`$aws_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -eq 0 ]; then
+    log_event "Downloading aem dispatacher module $s3_aem_www_dispatcher_module_location/ successful"
+  else
+    log_event "Downloading aem dispatacher module $s3_aem_www_dispatcher_module_location/ failed."
+    exit 1
+  fi
+}
+
+function create_symbolic_link_and_set_permissions {  
+  cd $httpd_dir/modules/
+  chmod 755 $module_name
+  ln -s $module_name mod_dispatcher.so  
+}
+
+
+function restart_httpd {
+  log_event "sleeping for 60 seconds"
+  log_event "Restarting httpd service"
+  sleep 60
+  systemctl restart httpd 2>&1 >> $logs_directory/$log_file
+  if [ $? -eq 0 ]; then
+    log_event "httpd service restarted successfully"
+  else
+    log_event "httpd service restart failed."
+    exit 1
+  fi
+}
+
+
+log_event "Downloading AEM Dispatcher Module file"
+download_aem_dispatcher_module_files
+
+log_event "Set permissions and create symbolic link"
+create_symbolic_link_and_set_permissions
+
+log_event "Restarting httpd"
+restart_httpd
+
+log_event "##########"
+log_event "$(date) - Finished: $scriptname):"
+log_event "##########"

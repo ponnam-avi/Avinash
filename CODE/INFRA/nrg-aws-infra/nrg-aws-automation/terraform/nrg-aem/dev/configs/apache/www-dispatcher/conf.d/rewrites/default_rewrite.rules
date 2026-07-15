@@ -1,0 +1,48 @@
+	# Check if www dispatcher & set rewrite rules for www dispatcher only
+	RewriteCond %{QUERY_STRING} ^p=([0-9][0-9]?)
+	RewriteRule (.*).html $1.p-%1.html? [PT,L]
+
+	# Remove trailing slash
+	RewriteCond %{REQUEST_URI} !/language-masters
+	RewriteCond %{REQUEST_URI} ^(.+)/$
+    RewriteRule ^ %1.html  [PT,L]
+
+	# Mask the path, remove content if present
+	RewriteCond %{REQUEST_URI} ^/content.*\.html$
+	RewriteRule ^/content/([^\/]*)/([^\/]*)/(.*)$ /$3 [NE,R=301]
+	# Above removed for author instance, add on publisher instances
+
+
+	# Rewrite rules applied to both author & www dispatcher
+	#Remove the .html unless there is a selector
+	RewriteCond %{REQUEST_URI} ^/en.*/[^./]+\.html$
+	RewriteRule ^/(.*).html$ https://%{HTTP_HOST}/$1 [R=301,QSA]
+
+	#Remove the .html for es unless there is a selector
+	RewriteCond %{REQUEST_URI} ^/es.*/[^./]+\.html$
+	RewriteRule ^/(.*).html$ https://%{HTTP_HOST}/$1 [R=301,QSA]
+
+
+	#Re-add the .html for en before sending to publisher
+	RewriteCond %{REQUEST_URI} ^/en.*/[^./]+$
+	RewriteRule ^/(.*)$ /$1.html [PT,L,QSA]
+
+	# Re-add the .html to es before sending to publisher
+	RewriteCond %{REQUEST_URI} ^/es.*/[^./]+$
+	RewriteRule ^/(.*)$ /$1.html [PT,L,QSA]
+
+	# Rewrite from root to /home
+	RewriteCond %{REQUEST_URI} ^$
+	RewriteRule ^$ /home.html [PT,L]
+
+	# Rewrite from root slash to /home
+	RewriteCond %{REQUEST_URI} ^/$
+	RewriteRule ^/$ /home.html [PT,L]
+
+	# Rewrite from root index to /home
+	RewriteCond %{REQUEST_URI} ^/index.html$
+	RewriteRule ^/index.html$ /home.html [PT,L]
+
+	# Rewrite from root index to /home
+	RewriteCond %{REQUEST_URI} ^/en$
+	RewriteRule ^/en$ /home.html [PT,L]

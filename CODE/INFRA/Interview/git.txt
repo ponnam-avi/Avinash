@@ -1,0 +1,9 @@
+"In our current architecture at NRG Energy, we prioritize clean separation of code and environment stability using a trunk-aligned branching strategy:
+
+Feature Isolation: Every new feature or bug fix is developed on an isolated feature branch cut from the baseline branch.
+
+Continuous Integration: Once a feature is complete, we open a Pull Request. This triggers an automated pipeline to run linting, security scans, and unit tests. Merging requires peer approval.
+
+Mainline Delivery: Merging the PR back to the main branch automatically triggers a deployment run to our non-production environments for validation.
+
+Production Releases: For production rollouts, we don't just deploy the tip of the branch. Instead, we cut a stable Git Release Tag from the main branch. This tag-based mechanism ensures that our production deployments are completely predictable and easily roll-backable if necessary."

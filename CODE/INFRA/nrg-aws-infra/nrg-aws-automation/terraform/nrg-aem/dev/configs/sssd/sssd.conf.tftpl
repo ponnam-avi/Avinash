@@ -1,0 +1,66 @@
+[sssd]
+config_file_version = 2
+services = nss,pam
+domains = ${domains}
+
+#debug_level = 6
+
+[nss]
+fallback_homedir = /home/%u
+default_shell = /bin/bash
+
+[pam]
+
+[domain/${nrgenergy_domain}]
+id_provider = ldap
+auth_provider = ldap
+access_provider = simple
+use_fully_qualified_names = False
+enumerate = False
+cache_credentials = false
+simple_allow_groups = ${nrgenergy_simple_allow_groups}
+auto_private_groups = true
+
+# LDAP Configuration
+ldap_uri = _srv_
+chpass_provider = ldap
+ldap_chpass_dns_service_name = ldap
+
+ldap_search_base = ${nrgenergy_ldap_search_base}
+ldap_default_bind_dn = ${ldap_default_bind_dn}
+ldap_default_authtok_type = ${ldap_default_authtok_type}
+ldap_default_authtok = ${ldap_default_authtok}
+ldap_user_object_class = person
+ldap_group_object_class = group
+ldap_schema = ad
+ldap_referrals = False
+ldap_id_mapping = True
+ldap_id_use_start_tls = True
+ldap_tls_reqcert = demand
+
+[domain/${retail_domain}]
+id_provider = ldap
+auth_provider = ldap
+access_provider = simple
+use_fully_qualified_names = False
+enumerate = False
+cache_credentials = false
+simple_allow_groups = ${retail_simple_allow_groups}
+auto_private_groups = true
+
+# LDAP Configuration
+ldap_uri = _srv_
+chpass_provider = ldap
+ldap_chpass_dns_service_name = ldap
+
+ldap_search_base = ${retail_ldap_search_base}
+ldap_default_bind_dn = ${ldap_default_bind_dn}
+ldap_default_authtok_type = ${ldap_default_authtok_type}
+ldap_default_authtok = ${ldap_default_authtok}
+ldap_user_object_class = person
+ldap_group_object_class = group
+ldap_schema = ad
+ldap_referrals = False
+ldap_id_mapping = True
+ldap_id_use_start_tls = True
+ldap_tls_reqcert = demand

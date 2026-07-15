@@ -1,0 +1,43 @@
+import boto3
+import json
+import os
+
+client = boto3.client('autoscaling')
+autoscaling_group_name1 = '${autoscaling_group_name1}'
+autoscaling_group_name2 = '${autoscaling_group_name2}'
+autoscaling_groups = [autoscaling_group_name1,autoscaling_group_name2]
+#Get the desired capacity and let it default to zero if not specified.
+DesiredCapacity = os.environ.get('DesiredCapacity', '0')
+#Get the MinSize and let it default to false if not specified
+MinSize = os.environ.get('MinSize', '0')
+
+
+def handler(event, context):
+    SetCapacityResponse = setCapacity()
+    print(SetCapacityResponse)
+    return SetCapacityResponse
+
+def setCapacity():    
+    try:
+        # Iterate through each AutoScalingGroup
+        for AutoScalingGroup in autoscaling_groups:
+            response = client.update_auto_scaling_group(
+                AutoScalingGroupName=AutoScalingGroup,
+                MinSize=0,
+                DesiredCapacity=0 
+            )    
+            print(response)
+
+    
+    except Exception as e:
+           
+        print(e)
+        print(f"Error changing autoScaling capacity for {AutoScalingGroup}")
+        return {
+            'statusCode': 500,
+            'body': 'Error changing autoScaling capacity for ' + AutoScalingGroup
+        }       
+    return {
+        'statusCode': 200,
+        'body': 'Capacity change completed.'
+    }

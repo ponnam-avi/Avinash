@@ -1,0 +1,64 @@
+# Description: This file contains the template for deploying a python artifact using hatch.
+# NRG Projects with a pyprj.toml file can use this template to deploy their artifacts.
+# The template is triggered when there are changes in the python or yaml files.
+# The template builds the artifact and uploads it to the Azure DevOps feed.
+
+---
+parameters:
+  - name: PACKAGE_NAME
+    type: string
+
+jobs:
+  - job: CheckVersion
+    steps:
+      - script: |
+          set -e
+          pip install pipx hatch twine nrg-ado --extra-index-url $PIP_EXTRA_INDEX_URL
+          python -m pipx ensurepath
+        displayName: "Install dependencies"
+        env:
+          PIP_EXTRA_INDEX_URL: https://eda-artifact-feed:$(System.AccessToken)@pkgs.dev.azure.com/digital-it-apps/5673783d-474f-454b-8125-07d4db66ffe2/_packaging/eda-artifact-feed/pypi/simple/
+          ADO_TOKEN: $(System.AccessToken)
+          SYSTEM_COLLECTIONURI: $(System.CollectionUri)
+          SYSTEM_TEAMPROJECT: $(System.TeamProject)
+          SYSTEM_TEAMPROJECTID: $(System.TeamProjectId)
+          BUILD_SOURCESDIRECTORY: $(Build.SourcesDirectory)
+          BUILD_REPOSITORY_ID: $(Build.Repository.Id)
+          SYSTEM_PULLREQUEST_PULLREQUESTID: $(System.Pullrequest.PullrequestId)
+          BUILD_BUILDID: $(Build.BuildId)
+          BUILD_SOURCEVERSION: $(Build.SourceVersion)
+
+      - script: |
+          set -e
+          curver=`hatch version`
+          check_package_version ${{ parameters.PACKAGE_NAME }} $curver
+        displayName: "Check version"
+        env:
+          ADO_TOKEN: $(System.AccessToken)
+          SYSTEM_COLLECTIONURI: $(System.CollectionUri)
+          SYSTEM_TEAMPROJECT: $(System.TeamProject)
+          SYSTEM_TEAMPROJECTID: $(System.TeamProjectId)
+
+  - job: Publish
+    dependsOn: CheckVersion
+    steps:
+      - script: |
+          set -e
+          python -m pip install twine hatch pipx
+          python -m pipx ensurepath
+        displayName: Setup pipeline
+
+      - script: |
+          set -e
+          hatch build -t wheel
+        displayName: Build artifact
+
+      - task: TwineAuthenticate@1
+        displayName: Twine Authenticate
+        inputs:
+          artifactFeed: Data-and-AI/eda-artifact-feed
+
+      - script: |
+          set -e
+          python -m twine upload -r eda-artifact-feed --config-file $(PYPIRC_PATH) dist/*.whl
+        displayName: Upload artifact

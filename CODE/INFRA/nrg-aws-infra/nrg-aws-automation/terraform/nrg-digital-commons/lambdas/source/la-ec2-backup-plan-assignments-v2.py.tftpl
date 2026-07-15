@@ -1,0 +1,132 @@
+import boto3
+import botocore
+import logging
+import json
+
+# Set up structured logging
+logger = logging.getLogger()
+logger.setLevel(logging.INFO)
+
+def handler(event, context):
+    """
+    Entry point for the Lambda function.
+    """
+    try:
+        return create_assignments()
+    except Exception as e:
+        logger.error(json.dumps({
+            "status": "CRITICAL_FAILURE",
+            "error": str(e),
+            "location": "handler"
+        }))
+        return {
+            'statusCode': 500,
+            'body': 'Internal Server Error'
+        }
+
+def create_assignments(): 
+    # Initialize session and clients
+    session = boto3.session.Session()
+    region = session.region_name
+    
+    ec2_client = session.client('ec2')
+    backup_client = session.client('backup')
+
+    # Variables injected via Terraform
+    tag_key = '${tag_key}'
+    tag_value = ${tag_value}
+    backup_plan_name = '${backup_plan_name}'
+    account_id = '${account_id}'
+    role_name = '${role_name}'
+    backup_plan_selection_name = '${backup_plan_selection_name}'
+
+    # 1. Retrieve EC2 instances
+    try:
+        paginator = ec2_client.get_paginator('describe_instances')
+        instance_ids = []
+        
+        page_iterator = paginator.paginate(
+            Filters=[{'Name': f'tag:{tag_key}', 'Values': tag_value}]
+        )
+
+        for page in page_iterator:
+            for reservation in page.get('Reservations', []):
+                for instance in reservation.get('Instances', []):
+                    instance_ids.append(instance['InstanceId'])
+        
+        logger.info(json.dumps({
+            "event": "EC2_DISCOVERY",
+            "instances_found": len(instance_ids),
+            "instance_ids": instance_ids
+        }))
+    except Exception as e:
+        logger.error(json.dumps({"event": "EC2_DISCOVERY_FAILED", "error": str(e)}))
+        return {'statusCode': 500, 'body': 'Error retrieving EC2 instances.'}
+
+    if not instance_ids:
+        logger.info(json.dumps({"event": "TERMINATION", "reason": "No instances found matching tags."}))
+        return {'statusCode': 200, 'body': 'No instances found.'}
+
+    # 2. Find Backup Plan ID and clear existing selections
+    backup_plan_id = None
+    try:
+        plans_paginator = backup_client.get_paginator('list_backup_plans')
+        for page in plans_paginator.paginate():
+            for plan in page.get('BackupPlansList', []):
+                if plan['BackupPlanName'] == backup_plan_name:
+                    backup_plan_id = plan['BackupPlanId']
+                    break
+        
+        if not backup_plan_id:
+            logger.error(json.dumps({"event": "PLAN_NOT_FOUND", "plan_name": backup_plan_name}))
+            return {'statusCode': 404, 'body': f"Backup plan {backup_plan_name} not found."}
+
+        # Clear existing selections
+        selections_paginator = backup_client.get_paginator('list_backup_selections')
+        for page in selections_paginator.paginate(BackupPlanId=backup_plan_id):
+            for selection in page.get('BackupSelectionsList', []):
+                logger.info(json.dumps({"event": "CLEANUP_SELECTION", "selection_id": selection['SelectionId']}))
+                backup_client.delete_backup_selection(
+                    BackupPlanId=backup_plan_id,
+                    SelectionId=selection['SelectionId']
+                )
+
+    except Exception as e:
+        logger.error(json.dumps({"event": "CLEANUP_FAILED", "error": str(e)}))
+        return {'statusCode': 500, 'body': 'Error during backup plan cleanup.'}
+
+    # 3. Create NEW Batch Backup Selection
+    # Refactored to Batch mode: 1 API call for all instances = cleaner logs + no timeout.
+    resource_arns = [f"arn:aws:ec2:{region}:{account_id}:instance/{iid}" for iid in instance_ids]
+    role_arn = f"arn:aws:iam::{account_id}:role/{role_name}"
+    
+    try:
+        response = backup_client.create_backup_selection(
+            BackupPlanId=backup_plan_id,
+            BackupSelection={
+                'SelectionName': backup_plan_selection_name,
+                'Resources': resource_arns,
+                'IamRoleArn': role_arn
+            }
+        )
+        
+        # Log the ultimate success confirmation from the AWS API
+        logger.info(json.dumps({
+            "event": "ASSIGNMENT_SUCCESS",
+            "selection_id": response.get('SelectionId'),
+            "plan_id": backup_plan_id,
+            "assigned_count": len(resource_arns)
+        }))
+
+    except botocore.exceptions.ClientError as e:
+        logger.error(json.dumps({
+            "event": "ASSIGNMENT_FAILED",
+            "error_code": e.response['Error']['Code'],
+            "message": str(e)
+        }))
+        return {'statusCode': 500, 'body': 'Failed to create backup selection.'}
+
+    return {
+        'statusCode': 200, 
+        'body': json.dumps({"message": "Assignment completed", "count": len(instance_ids)})
+    }

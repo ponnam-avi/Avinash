@@ -1,0 +1,35 @@
+# ADO pipeline for deployment
+variables:
+  - name: Agent.Source.Git.ShallowFetchDepth
+    value: 2
+  - name: createdby
+    value: "itadmin@nrg.com"
+  - name: managedby
+    value: "cloudformation"
+  - name: project
+    value: variables['Build.Repository.Name']
+  - name: activity
+    value: "foundation"
+  - group: DATALAKE_GCP_ENV
+
+pool:
+  name: "Azure Pipelines"
+  vmImage: "ubuntu-latest"
+
+trigger:
+  batch: true # https://docs.microsoft.com/en-us/azure/devops/pipelines/repos/azure-repos-git?view=azure-devops&tabs=yaml#ci-triggers
+  branches:
+    include:
+      - main
+
+stages:
+  - stage: "Deployment"
+    jobs:
+      - job: "LogDeployment"
+        displayName: "Log deployment info"
+        steps:
+          - bash: |
+              set -e
+              echo "Deploying changes from branch: $(Build.SourceBranchName)"
+              echo "Build reason: $(Build.Reason)"
+              echo "Build triggered by: $(Build.RequestedFor)"

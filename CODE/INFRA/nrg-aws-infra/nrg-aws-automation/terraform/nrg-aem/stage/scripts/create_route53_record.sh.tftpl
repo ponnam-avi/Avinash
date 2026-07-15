@@ -1,0 +1,38 @@
+#!/bin/bash
+hosted_zone_domain=${hosted_zone_domain}
+logs_directory=${logs_directory}
+scriptname="$(basename "$0")"
+log_file="$${scriptname%.*}".log
+instance_ip=$(curl http://169.254.169.254/latest/meta-data/local-ipv4)
+hosted_zone_id=$(aws route53 list-hosted-zones-by-name --query 'HostedZones[?Name == `'$hosted_zone_domain'`].Id' --output text)
+
+function log_event {
+  echo $1  >> $logs_directory/$log_file
+}
+
+log_event "##########"
+log_event "$(date) - Starting $scriptname):"
+log_event "##########"
+log_event "Create Zone record for ec2 instance"
+aws route53 change-resource-record-sets --hosted-zone-id $hosted_zone_id --change-batch '{"Changes": [{"Action": "UPSERT","ResourceRecordSet": {"Name": "'"$(hostname)"'","Type": "A","TTL": 60,"ResourceRecords": [{"Value": "'"$instance_ip"'"}]}}]}' 2>&1 >> $logs_directory/$log_file
+
+if [ $? -eq 0 ]; then
+  log_event "Create Route53 Zone Record successful"
+else
+  log_event "Create Route53 Zone Record failed"
+  exit 1
+fi
+
+log_event "Set hostname tag on ec2 instance"
+aws ec2 create-tags --resources $(curl http://169.254.169.254/latest/meta-data/instance-id) --tags Key=hostname,Value=$(hostname -s) 2>&1 >> $logs_directory/$log_file
+
+if [ $? -eq 0 ]; then
+  log_event "EC2 create tag successful"
+else
+  log_event "EC2 create tag failed"
+  exit 1
+fi
+
+log_event "##########"
+log_event "$(date) - Finished $scriptname):"
+log_event "##########"

@@ -1,0 +1,4 @@
+# NRG Power Users (NRG-PROD-MB-AEM-LOCAL-POWERUSER-SG) to allow sudo to AEM service account
+%{ for ad_group in split(",", ad_groups) ~}
+${special_char}${ad_group} ALL=(root) /bin/su - ${aem_user}
+%{ endfor ~}

@@ -1,0 +1,109 @@
+# Job Description:
+# This job is responsible for running pytest tests in an ADO pipeline.
+
+# Job Steps:
+# 1. Install Packages: The job starts by installing the required packages specified in the requirements-dev.txt file.
+#    The path to the requirements-dev.txt file should be provided as an input to this job.
+
+# 2. Run Pytest Tests: After installing the packages, the job proceeds to run the pytest tests.
+
+# Parameters:
+# CODE_PATH: Path to the code directory containing the code to be tested.
+# TEST_PATH: Path to the directory containing the test files.
+# REQUIREMENTS_DEV_TXT_PATH: The path to the requirements-dev.txt file containing the packages to be installed.
+#
+# Example of parameters:
+# - stage: ADO_Pytest # on dev tag or PR to main only
+#   displayName: "Run Pytest in ADO pipeline."
+#   jobs:
+#     - template: mlops/ado_pytest.yaml@TemplateRepository
+#       parameters:
+#         CODE_PATH: module_data_science
+#         TEST_PATH: tests
+#         REQUIREMENTS_DEV_TXT_PATH: "module_data_science/requirements-dev.txt"
+
+# Output:
+# This job produces the output PASSED_PYTESTS with true or false if the tests pass or fail, respectively. The test results can be viewed in the ADO pipeline logs.
+#
+# example of the output variable:
+# assuming that the pytest stage name is ADO_Pytest, the following code snippet can be used to access the output variable:
+# - stage: OtherStage
+#   dependsOn: ADO_Pytest
+#   condition: eq(dependencies.ADO_Pytest.outputs['PytestJob.run_pytest.PASSED_PYTESTS'], 'true')
+
+---
+parameters:
+  - name: CODE_PATH
+    type: string
+  - name: TEST_PATH
+    type: string
+  - name: REQUIREMENTS_DEV_TXT_PATH
+    type: string
+
+jobs:
+  - job: PytestJob
+    steps:
+      - script: |
+          set -e
+          python -m venv .venv
+          source .venv/bin/activate
+          pip install \
+            -r ${{ parameters.REQUIREMENTS_DEV_TXT_PATH }} \
+            --extra-index-url $PIP_EXTRA_INDEX_URL
+          pip install pytest pytest-cov
+        displayName: "Install dev dependencies"
+        env:
+          PIP_EXTRA_INDEX_URL: https://eda-artifact-feed:$(System.AccessToken)@pkgs.dev.azure.com/digital-it-apps/5673783d-474f-454b-8125-07d4db66ffe2/_packaging/eda-artifact-feed/pypi/simple/
+          ADO_TOKEN: $(System.AccessToken)
+          SYSTEM_COLLECTIONURI: $(System.CollectionUri)
+          SYSTEM_TEAMPROJECT: $(System.TeamProject)
+          SYSTEM_TEAMPROJECTID: $(System.TeamProjectId)
+          BUILD_SOURCESDIRECTORY: $(Build.SourcesDirectory)
+          BUILD_REPOSITORY_ID: $(Build.Repository.Id)
+          SYSTEM_PULLREQUEST_PULLREQUESTID: $(System.Pullrequest.PullrequestId)
+          BUILD_BUILDID: $(Build.BuildId)
+          BUILD_SOURCEVERSION: $(Build.SourceVersion)
+        continueOnError: "true"
+
+      - template: include-gcp-sdk-setup.yml
+        parameters:
+          gcp_project_id: $(GCP_PROJECT_ID_DEV)
+          secretFileName: $(SECRET_FILE_NAME_DEV)
+
+      - bash: |
+          set -e
+          source .venv/bin/activate
+          export PYTHONPATH="${{ parameters.CODE_PATH }}:${PYTHONPATH}"
+          export CLOUD_ENV=GCP
+          export GOOGLE_APPLICATION_CREDENTIALS=$(secureFileDownload.secureFilePath)
+          gcloud config set project $(GCP_PROJECT_ID_DEV)
+          export GCP_PROJECT_ID=$(GCP_PROJECT_ID_DEV)
+          echo "GCP_PROJECT_ID=$GCP_PROJECT_ID"
+          pytest \
+            --cov=${{ parameters.CODE_PATH }} \
+            --doctest-modules \
+            --junitxml=junit/test-results.xml \
+            --cov-report=xml:coverage.xml \
+            --cov-report=html \
+            --log-cli-level=INFO \
+            -v ${{ parameters.TEST_PATH }}
+            if [ $? -eq 0 ] ; then
+              echo "##vso[task.setvariable variable=PASSED_PYTESTS;isOutput=true]true"
+            else
+              echo "##vso[task.setvariable variable=PASSED_PYTESTS;isOutput=true]false"
+            fi
+        displayName: Pytest
+        name: run_pytest
+
+      - task: "PublishTestResults@2"
+        inputs:
+          testResultsFormat: "JUnit"
+          testResultsFiles: "**/test-results.xml"
+        displayName: "Publish Test Results"
+
+      - task: "PublishCodeCoverageResults@2"
+        inputs:
+          codeCoverageTool: "Cobertura"
+          summaryFileLocation: "coverage.xml"
+          reportDirectory: "coverage_html"
+        displayName: "Publish Coverage Report"

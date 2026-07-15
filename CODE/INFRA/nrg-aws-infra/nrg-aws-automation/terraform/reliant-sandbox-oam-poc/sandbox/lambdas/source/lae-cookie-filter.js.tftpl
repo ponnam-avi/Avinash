@@ -1,0 +1,25 @@
+function handler(event) {
+    var request = event.request;
+    var headers = request.headers;
+    
+    // Read and filter Cookie header at edge
+    if (headers.cookie) {
+        console.log('Original cookies:', headers.cookie.value);
+        
+        var allowed = ['access_token', 'refresh_token', 'session', 'csrf_token'];
+        var filtered = headers.cookie.value.split(';')
+            .filter(function(c) {
+                var name = c.trim().split('=')[0];
+                return allowed.indexOf(name) !== -1 && c.length < 4000;
+            })
+            .join(';');
+            
+        if (filtered && filtered.length <= 8000) {
+            headers.cookie.value = filtered;
+        } else {
+            delete headers.cookie;
+        }
+    }
+    
+    return request;
+}

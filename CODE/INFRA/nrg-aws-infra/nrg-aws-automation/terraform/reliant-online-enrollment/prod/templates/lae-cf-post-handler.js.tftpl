@@ -1,0 +1,45 @@
+"use strict";
+
+const base_redirect_url = '${BaseRedirectUrl}';
+const { URLSearchParams } = require('url');
+
+exports.handler = async (event) => {
+    const request = event.Records[0].cf.request;
+    let url = base_redirect_url;
+
+    if (request.method === 'POST') {
+        // Decode the base64-encoded HTTP body.
+        const body = Buffer.from(request.body.data, 'base64').toString('utf8');
+        console.info("Request Body decoded: " + body);
+
+        // Parse the body using URLSearchParams.
+        const params = new URLSearchParams(body);
+
+        // Log each parameter submitted by the user.
+        for (const [param, value] of params.entries()) {
+            
+            console.log("For " + param + " user submitted " + value + ".");
+        }
+
+        // Append the decoded query string to the URL if it exists.
+        if (body) {
+            
+            url = url + "?" + body;
+        }
+        console.log("Final URL: " + url);
+    }
+
+    // Construct and return the response.
+    const response = {
+        status: '301',
+        statusDescription: 'Moved Permanently',
+        headers: {
+            location: [{
+                key: 'Location',
+                value: url,
+            }],
+        },
+    };
+
+    return response;
+};

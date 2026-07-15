@@ -1,0 +1,11 @@
+# Each farm configures a set of load balanced renders (i.e. remote servers)
+/farms
+  {
+    $include "farms/farm-gme.any"
+    $include "farms/farm-hpdtc.any"
+    $include "farms/farm-brandguidegme.any"
+    $include "farms/farm-brandguidereliant.any"
+    $include "farms/farm-reliantstormcenter.any"
+    $include "farms/farm-blogcirro.any"
+    $include "farms/farm-dptx.any"
+  }

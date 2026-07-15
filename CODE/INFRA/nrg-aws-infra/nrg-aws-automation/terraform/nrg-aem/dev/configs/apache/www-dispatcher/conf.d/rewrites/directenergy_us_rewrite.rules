@@ -1,0 +1,96 @@
+
+        RewriteMap  lc int:tolower
+        RewriteCond %{REQUEST_URI} [A-Z]
+        RewriteCond %{REQUEST_URI} !content/dam [NC]
+        RewriteCond %{REQUEST_URI} !graphql/execute.json [NC]
+        RewriteCond %{REQUEST_URI} !etc.clientlibs/ [NC]
+        RewriteRule (.*) ${lc:$1}.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/en/$
+        RewriteRule ^/en/$  /en/home.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/es/$
+        RewriteRule ^/es/$  /es/home.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/es$
+        RewriteRule ^/es$  /es/home.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} !language=
+        RewriteRule ^/index.html$  /en/home.html [PT,L]
+
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=EN
+        RewriteCond %{HTTP_COOKIE} !de_business=
+        RewriteCond %{HTTP_COOKIE} !isCustomer=
+        RewriteRule ^/index.html$  /en/home.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=ES
+        RewriteCond %{HTTP_COOKIE} !de_business=
+        RewriteCond %{HTTP_COOKIE} !isCustomer=
+        RewriteRule ^/index.html$  /es/home.html [PT,L]
+
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=EN
+        RewriteCond %{HTTP_COOKIE} de_business=East
+        RewriteCond %{HTTP_COOKIE} !isCustomer=
+        RewriteRule ^/index.html$  /en/midwest-northeast.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=EN
+        RewriteCond %{HTTP_COOKIE} de_business=Texas
+        RewriteCond %{HTTP_COOKIE} !isCustomer=
+        RewriteRule ^/index.html$  /en/texas.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=ES
+        RewriteCond %{HTTP_COOKIE} de_business=East
+        RewriteCond %{HTTP_COOKIE} !isCustomer=
+        RewriteRule ^/index.html$  /es/midwest-northeast.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=ES
+        RewriteCond %{HTTP_COOKIE} de_business=Texas
+        RewriteCond %{HTTP_COOKIE} !isCustomer=
+        RewriteRule ^/index.html$  /es/texas.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=EN
+        RewriteCond %{HTTP_COOKIE} !de_business=
+        RewriteCond %{HTTP_COOKIE} isCustomer=Y
+        RewriteRule ^/index.html$  /en/my-de.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=ES
+        RewriteCond %{HTTP_COOKIE} !de_business=
+        RewriteCond %{HTTP_COOKIE} isCustomer=Y
+        RewriteRule ^/index.html$  /es/my-de.html [PT,L]
+
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=EN
+        RewriteCond %{HTTP_COOKIE} de_business=East
+        RewriteCond %{HTTP_COOKIE} isCustomer=Y
+        RewriteRule ^/index.html$  /en/my-de-midwest-northeast.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=EN
+        RewriteCond %{HTTP_COOKIE} de_business=Texas
+        RewriteCond %{HTTP_COOKIE} isCustomer=Y
+        RewriteRule ^/index.html$  /en/my-de-texas.html [PT,L]
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=ES
+        RewriteCond %{HTTP_COOKIE} de_business=East
+        RewriteCond %{HTTP_COOKIE} isCustomer=Y
+        RewriteRule ^/index.html$  /es/my-de-midwest-northeast.html [PT,L]
+
+
+        RewriteCond %{REQUEST_URI} ^/index.html$
+        RewriteCond %{HTTP_COOKIE} language=ES
+        RewriteCond %{HTTP_COOKIE} de_business=Texas
+        RewriteCond %{HTTP_COOKIE} isCustomer=Y
+        RewriteRule ^/index.html$  /es/my-de-texas.html [PT,L]

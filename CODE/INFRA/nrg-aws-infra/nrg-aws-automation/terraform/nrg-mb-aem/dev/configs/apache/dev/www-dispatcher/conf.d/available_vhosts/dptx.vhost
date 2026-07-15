@@ -1,0 +1,18 @@
+<VirtualHost *:80>
+  ServerName dev-www.discountpowertx.com
+  ServerAlias dev-content.discountpowertx.com
+  DocumentRoot "/var/www/html/content/dptx"
+AllowEncodedSlashes On
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  Include /etc/httpd/conf.d/rewrites/dptx_rewrite.rules
+  Include /etc/httpd/conf.d/rewrites/default_rewrites.rules		
+</IfModule>
+
+ErrorLog "|/usr/sbin/rotatelogs logs/dptx_error.log.%Y-%m-%d-%H_%M_%S 86400"
+CustomLog "|/usr/sbin/rotatelogs logs/dptx_access.log.%Y-%m-%d-%H_%M_%S 86400" combined
+LogLevel debug
+
+</VirtualHost>
+

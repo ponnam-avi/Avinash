@@ -1,0 +1,59 @@
+# This code is a Lambda function that acts as a REQUEST interceptor for Amazon Bedrock AgentCore Gateway
+# Key components and functionality:
+
+# 1. Imports and setup
+import json
+import os
+import logging
+
+target_mcp   = '${target_mcp}'
+logger = logging.getLogger()
+logger.setLevel(logging.INFO)
+
+
+# 2. Helper function to get bearer token from environment variables
+def _resolve_bearer_token():
+    """
+    Returns the bearer token from environment variables.
+    In production, prefer short-lived tokens (e.g., Secrets Manager or token exchange).
+    """
+    return os.environ.get("BEARER_TOKEN", "")
+
+# 3. Main Lambda handler function
+def lambda_handler(event, context):
+    """
+    Amazon Bedrock AgentCore Gateway REQUEST interceptor.
+
+    Always injects Authorization: Bearer <token> for ALL MCP requests,
+    regardless of method/target.
+    """
+    # Parse REQUEST interceptor payload per docs
+    mcp = event.get("mcp", {})
+    gw_req = mcp.get("gatewayRequest", {})
+    body = gw_req.get("body", {})  # JSON-RPC object: {"jsonrpc":"2.0","id":...,"method":"tools/invoke",...}
+
+    # Always inject the bearer token
+    headers_out = {}
+    token = _resolve_bearer_token()
+    if token:
+        # Docs: Authorization cannot be allowlisted on the target,
+        # but WILL be forwarded when provided by the interceptor, and
+        # takes precedence over other sources for the request.
+        headers_out["Authorization"] = f"Bearer {token}"
+        #headers_out["Authorization"] = f"Token {token}"
+
+    # Build valid interceptor response (contract requires interceptorOutputVersion + transformedGatewayRequest)
+    # Build valid interceptor response (contract requires interceptorOutputVersion + transformedGatewayRequest) 
+    response = {
+        "interceptorOutputVersion": "1.0",
+        "mcp": {
+            "transformedGatewayRequest": {
+                "headers": headers_out,
+                "body": body
+            }
+        }
+    }
+
+    # Do not log secrets; keep logs minimal
+    logger.info("REQUEST interceptor executed; injected Authorization header: %s", bool(token))
+    return response

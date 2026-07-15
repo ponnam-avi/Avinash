@@ -1,0 +1,46 @@
+parameters:
+  gcp_project_id: ''
+  secretFileName: ''
+
+steps:
+  - task: DownloadSecureFile@1
+    name: secureFileDownload
+    displayName: 'Download secure file'
+    inputs:
+      secureFile: ${{ parameters.secretFileName }}
+  - script: |
+        if [ "$(Build.SourceBranchName)" != "prod" ] && [ "$(Build.SourceBranchName)" != "stage" ] && [ "$(Build.SourceBranchName)" != "dev" ]; then
+          echo "##vso[task.setvariable variable=environment]dev"
+        else
+          echo "##vso[task.setvariable variable=environment]$(Build.SourceBranchName)"
+        fi
+    displayName: Set environment
+  - task: Bash@3
+    displayName: 'Download gcloud sdk'
+    inputs:
+      targetType: 'inline'
+      script: |
+        echo "$(System.DefaultWorkingDirectory)"
+        echo "$(secureFile.secureFilePath)"
+        curl -O https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-cli-linux-x86_64.tar.gz
+  - task: ExtractFiles@1
+    inputs:
+        archiveFilePatterns: '**/*.tar.gz' # string. Required. Archive file patterns. Default: **/*.zip.
+        destinationFolder: $(System.DefaultWorkingDirectory)/gcloud
+  - task: Bash@3
+    displayName: 'Install gcloud sdk'
+    inputs:
+      targetType: 'inline'
+      script: |
+        CLOUDSDK_CORE_DISABLE_PROMPTS=1 $(System.DefaultWorkingDirectory)/gcloud/google-cloud-sdk/install.sh
+        export PATH="$PATH:/home/gcloud/agent/google-cloud-sdk/bin"
+  - task: Bash@3
+    displayName: 'Activate service account'
+    inputs:
+      targetType: 'inline'
+      script: |
+        gcloud auth activate-service-account --key-file=$(secureFileDownload.secureFilePath)
+        echo ${{ parameters.gcp_project_id }}
+        gcloud config set project ${{ parameters.gcp_project_id }}
+        export GCP_PROJECT_ID=$(gcloud config get-value project)
+        echo "GCP_PROJECT_ID: $GCP_PROJECT_ID"

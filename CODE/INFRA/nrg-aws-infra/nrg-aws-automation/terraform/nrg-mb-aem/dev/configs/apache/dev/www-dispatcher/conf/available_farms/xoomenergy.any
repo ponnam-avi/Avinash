@@ -1,0 +1,18 @@
+/xoomenergy
+  {
+  /clientheaders { $include "../clientheaders/default_clientheaders.any" }
+  /virtualhosts { $include "../virtualhosts/xoomenergy_virtualhosts.any" }
+  /vanity_urls { $include "../vanity_urls/default_vanity_urls.any" }
+  /renders { $include "../renders/default_renders.any" }
+  /filter { $include "../filters/nrgcontent_filters.any" }
+  /cache {
+    /docroot "/var/www/html/content/xoomenergy"
+    /allowAuthorized "1"
+    /enableTTL "1"
+    /rules { $include "../cache/default_rules.any" }
+    /invalidate { $include "../cache/default_invalidate.any" }
+    /allowedClients { $include "../cache/default_invalidate_allowedClients.any" }
+  }
+  /statistics { /categories { /html { /glob "*.html" } /others { /glob "*" } } }
+  }
+  

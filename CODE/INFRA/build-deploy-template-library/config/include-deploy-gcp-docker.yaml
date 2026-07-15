@@ -1,0 +1,122 @@
+parameters:
+- name: gcp_project_id           # This is the name of the project
+  type: string
+- name: gcp_repo_project_id          # This is the name of the project docker registory
+  type: string
+- name: cloud_run_service_name   # This is the cloud run name
+  type: string
+- name: region                   # This is the name of the region
+  type: string
+- name: repo_region                   # This is the name of the repository region
+  type: string
+- name: secretFileName           # Docker login server ex: enterprise-chatbot
+  type: string
+- name: docker_repo_name         # The name of docker repository
+  type: string
+- name: docker_image_name        # Folder where the docker file exist
+  type: string
+- name: is_main_branch           # This is used to defined the tag of docker image
+  type: boolean
+- name: configDirectory          # This is the location of the config file (Environment Variables)
+  type: string
+- name: environment              # This is the environment (Dev, Preprod and Prod)
+  type: string
+- name: ConfigVarsFunctionName   # This is the function name
+  type: string
+- name: max_instances             # The maximum number of container instances
+  type: number
+  default: 10
+- name: min_instances             # The minimum number of container instances
+  type: number
+  default: 1
+
+steps:
+# Display parameters and variables
+- script: |
+    echo
+    echo Parameters
+    echo ==========
+    echo gcp_project_id : ${{parameters.gcp_project_id}}
+    echo secretFileName: ${{parameters.secretFileName}}
+    echo docker_repo_name: ${{parameters.docker_repo_name}}
+    echo docker_image_name: ${{parameters.docker_image_name}}
+    echo is_main_branch: ${{parameters.is_main_branch}}
+    echo cloud_run_service_name: ${{parameters.cloud_run_service_name}}
+    echo region: ${{parameters.region}}
+    echo repo_region: ${{parameters.repo_region}}
+    echo gcp_repo_project_id: ${{parameters.gcp_repo_project_id}}
+    echo configDirectory: ${{parameters.configDirectory}}
+    echo environment: ${{parameters.environment}}
+    echo ConfigVarsFunctionName: ${{parameters.ConfigVarsFunctionName}}
+    echo
+  displayName: Show parameters and variables
+
+# Builds from the main branch are postfixed with -RELEASE
+# Builds from feature branches are postfixed with -SNAPSHOT
+- bash: |
+    if [[ "${{parameters.is_main_branch}}" == "True" ]]; then
+      DOCKER_TAG=RELEASE-$(Build.BuildId)
+    else
+      DOCKER_TAG=SNAPSHOT-$(Build.BuildId)
+    fi
+    echo "Version is $DOCKER_TAG"
+    echo "##vso[task.setvariable variable=dockerTag;isoutput=true]$DOCKER_TAG"
+  name: setVersionStep
+  displayName: 'Get Docker tag'
+
+#Downloading the secure file
+- task: DownloadSecureFile@1
+  name: secureFileDownload
+  displayName: 'Download secure file'
+  inputs:
+    secureFile: ${{ parameters.secretFileName }}
+
+#The authentication and deploy to be in a single task as the login should not persists some time while running over the pipeline
+- task: Bash@3
+  displayName: 'Authenticate and Deploy to cloudrun'
+  inputs:
+    targetType: 'inline'
+    script: |
+      # Activate and enforce key use
+      gcloud auth activate-service-account --key-file="$(secureFileDownload.secureFilePath)"
+      export GOOGLE_APPLICATION_CREDENTIALS="$(secureFileDownload.secureFilePath)"
+      cd ${{parameters.configDirectory}}
+      ls -l
+      Environment=${{parameters.environment}}
+      echo $Environment
+      if [ "$Environment" = "alpha" ]; then
+        echo "Running tasks for ALPHA environment..."
+        configName="config_vars_alpha"
+
+      elif [ "$Environment" = "dev" ]; then
+        echo "Running tasks for DEV environment..."
+        configName="config_vars_dev"
+
+      elif [ "$Environment" = "preprod" ]; then
+        echo "Running tasks for PREPROD environment..."
+        configName="config_vars_preprod"
+
+      elif [ "$Environment" = "prod" ]; then
+        echo "Running tasks for PROD environment..."
+        configName="config_vars_prod"
+
+      else
+        echo "Unknown environment: '$ENVIRONMENT' (normalized: '$ENV')"
+        exit 2
+      fi
+      echo $configName
+      formatted_env_vars=$(python3 -c "import $configName as config; envs = config.env_variables['${{parameters.ConfigVarsFunctionName}}']; print(','.join(f'{k}={v}' for k, v in envs.items()))")
+      echo "$formatted_env_vars"
+      # Set project
+      gcloud config set project "${{ parameters.gcp_project_id }}"
+      export GCP_PROJECT_ID=$(gcloud config get-value project)
+      echo "GCP_PROJECT_ID: $GCP_PROJECT_ID"
+
+      # Deploy to Cloud Run
+      gcloud run deploy "${{ parameters.cloud_run_service_name }}" \
+        --image="${{parameters.repo_region}}-docker.pkg.dev/${{ parameters.gcp_repo_project_id }}/${{ parameters.docker_repo_name }}/${{ parameters.docker_image_name }}:$(setVersionStep.dockerTag)" \
+        --region="${{ parameters.region }}" \
+        --platform=managed \
+        --min-instances=${{ parameters.min_instances }} \
+        --max-instances=${{ parameters.max_instances }} \
+        --set-env-vars="$formatted_env_vars"

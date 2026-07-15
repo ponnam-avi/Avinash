@@ -1,0 +1,98 @@
+parameters:
+- name: gcp_repo_project_id           # This is the name of the project
+  type: string
+- name: secretFileName           # Docker login server ex: enterprise-chatbot
+  type: string
+- name: docker_repo_name         # The name of docker repository
+  type: string
+- name: docker_image_name        # Folder where the docker file exist
+  type: string
+- name: is_main_branch           # This is used to defined the tag of docker image
+  type: boolean
+- name: DockerFileDirectory      # For scaning of docker images this is the docken that is beening used.
+  type: string
+- name: region                  # Location of the repository
+  type: string
+- name: orca_exception_file_path
+  type: string
+  default: ''
+- name: orca_security_api_token  # For scaning of docker images this is the docken that is beening used.
+  type: string
+- name: build_context
+  type: string
+  default: 'FROM_DIRECTORY'
+
+steps:
+# Display parameters and variables
+- script: |
+    echo
+    echo Parameters
+    echo ==========
+    echo gcp_repo_project_id : ${{parameters.gcp_repo_project_id}}
+    echo secretFileName: ${{parameters.secretFileName}}
+    echo docker_repo_name: ${{parameters.docker_repo_name}}
+    echo docker_image_name: ${{parameters.docker_image_name}}
+    echo is_main_branch: ${{parameters.is_main_branch}}
+    echo orca_security_api_token: xxxxxxx
+    echo DockerFileDirectory: ${{parameters.DockerFileDirectory}}
+    echo region: ${{parameters.region}}
+    echo orca_exception_file_path: ${{parameters.orca_exception_file_path}}
+    echo
+  displayName: Show parameters and variables
+
+# Builds from the main branch are postfixed with -RELEASE
+# Builds from feature branches are postfixed with -SNAPSHOT
+- bash: |
+    if [[ "${{parameters.is_main_branch}}" == "True" ]]; then
+      DOCKER_TAG=RELEASE-$(Build.BuildId)
+    else
+      DOCKER_TAG=SNAPSHOT-$(Build.BuildId)
+    fi
+    echo "Version is $DOCKER_TAG"
+    echo "##vso[task.setvariable variable=dockerTag;isoutput=true]$DOCKER_TAG"
+  name: setVersionStep
+  displayName: 'Get Docker tag'
+
+- task: DownloadSecureFile@1
+  name: secureFileDownload
+  displayName: 'Download secure file'
+  inputs:
+    secureFile: ${{ parameters.secretFileName }}
+#direct docker login using securefile
+- script: |
+    echo "Autheticating the GCP Artifactory using docker login"
+    cat $(secureFileDownload.secureFilePath)| docker login -u _json_key --password-stdin https://${{parameters.region}}-docker.pkg.dev
+  displayName: 'Docker login using Secure file'
+
+# Note: 'build_context' allows the Docker build to access files outside the 'DockerFileDirectory'.
+# It defaults to the directory itself to maintain backward compatibility for existing repos.
+# For monorepos needing access to the root, set 'build_context' to '.' and this template
+# will automatically switch to using the -f (Dockerfile) flag.
+
+- script: |
+    if [ "${{ parameters.build_context }}" == "FROM_DIRECTORY" ]; then
+      BUILD_COMMAND="${{ parameters.DockerFileDirectory }}"
+    else
+      BUILD_COMMAND="-f ${{ parameters.DockerFileDirectory }}/Dockerfile ${{ parameters.build_context }}"
+    fi
+
+    docker build \
+      --build-arg EXTRA_INDEX_URL=https://eda-artifact-feed:$(System.AccessToken)@pkgs.dev.azure.com/digital-it-apps/Data-and-AI/_packaging/eda-artifact-feed/pypi/simple/ \
+      -t ${{parameters.region}}-docker.pkg.dev/${{parameters.gcp_repo_project_id}}/${{parameters.docker_repo_name}}/${{parameters.docker_image_name}}:$(setVersionStep.dockerTag) \
+      $BUILD_COMMAND
+  displayName: 'Build Docker Image'
+
+# Scan the local Docker image
+- template: include-orca-scan.yml
+  parameters:
+    image_name: ${{parameters.region}}-docker.pkg.dev/${{parameters.gcp_repo_project_id}}/${{parameters.docker_repo_name}}/${{parameters.docker_image_name}}
+    image_tag: $(setVersionStep.dockerTag)
+    orca_security_api_token: ${{parameters.orca_security_api_token}}
+    exceptions_filepath: ${{parameters.orca_exception_file_path}}
+
+- script: |
+    docker tag ${{parameters.region}}-docker.pkg.dev/${{parameters.gcp_repo_project_id}}/${{parameters.docker_repo_name}}/${{parameters.docker_image_name}}:$(setVersionStep.dockerTag) ${{parameters.region}}-docker.pkg.dev/${{parameters.gcp_repo_project_id}}/${{parameters.docker_repo_name}}/${{parameters.docker_image_name}}:$(setVersionStep.dockerTag)
+  displayName: 'Tag docker image'
+- script: |
+    docker push ${{parameters.region}}-docker.pkg.dev/${{parameters.gcp_repo_project_id}}/${{parameters.docker_repo_name}}/${{parameters.docker_image_name}}:$(setVersionStep.dockerTag)
+  displayName: 'Push Docker Image'

@@ -1,0 +1,26 @@
+### This is a job template for locking a Docker container image tag in ACR.
+
+parameters:
+- name: 'connection_az_rm_docker'
+  type: string
+  default: 'EDA-AZURE-RESOURCE-MANAGER-NRGMGMT'
+- name: 'acr_name'
+  type: string
+- name: 'image_name'
+  type: string
+- name: 'image_tag'
+  type: string
+
+steps:
+  - task: AzureCLI@2
+    displayName: Azure CLI
+    inputs:
+      azureSubscription: ${{parameters.connection_az_rm_docker}}
+      scriptType: 'bash'
+      scriptLocation: 'inlineScript'
+      inlineScript: |
+        az --version
+        az acr repository update \
+        --name ${{parameters.acr_name}} --image ${{parameters.image_name}}:${{parameters.image_tag}} \
+        --write-enabled false --delete-enabled false
+        az acr repository show --name ${{parameters.acr_name}} --image ${{parameters.image_name}}:${{parameters.image_tag}}

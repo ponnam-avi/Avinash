@@ -1,0 +1,226 @@
+#!/bin/bash
+set -euo pipefail
+logs_directory=${logs_directory}
+s3_bucket=${s3_bucket}
+s3_prefix=${s3_prefix}
+scriptname="$(basename "$0")"
+log_file="$${scriptname%.*}".log
+FEEnvironment=${FEEnvironment}
+CIEnvironment=${CIEnvironment}
+
+function log_event {
+  echo "$1" >> "$logs_directory/$log_file"
+}
+
+log_event "##########"
+log_event "Starting: $scriptname"
+log_event "##########"
+
+##mkdir -p /etc/httpd/conf.modules.d /etc/httpd/conf.d /etc/httpd/sites.d /srv/www/default /srv/www/fireengine /var/lib/geoip /var/log/fireengine
+function create_directories {
+  dirs=(
+    /etc/httpd/conf.modules.d
+    /etc/httpd/conf.d
+    /etc/httpd/sites.d
+    /srv/www/default
+    /srv/www/fireengine/app/webroot
+    /var/lib/geoip
+    /var/log/fireengine
+    /var/log/httpd
+    /var/log/php-fpm
+    "$logs_directory"
+  )
+  for dir in "$${dirs[@]}"; do
+    log_event "Creating directory: $dir"
+    mkdir -p "$dir"
+    if [ $? -ne 0 ]; then
+      log_event "Failed to create directory: $dir"
+      exit 1
+    fi
+  done
+  # Ensure legacy log symlink exists
+  if [ ! -L /etc/httpd/logs ]; then
+    ln -s ../../var/log/httpd /etc/httpd/logs
+    log_event "Created symlink /etc/httpd/logs → ../../var/log/httpd"
+  fi
+}
+function configure_environment_variables {
+  log_event "Configuring Apache and shell environment variables"
+
+  cat <<EOF > /etc/httpd/conf.d/environment.conf
+SetEnv WHAT_STACK b1
+SetEnv ENV_TYPE ${FEEnvironment}
+SetEnv CI_ENV ${CIEnvironment}
+EOF
+
+  cat <<EOF > /etc/profile.d/fireengine.sh
+export WHAT_STACK=b1
+export ENV_TYPE=${FEEnvironment}
+export CI_ENV=${CIEnvironment}
+EOF
+
+  chmod +x /etc/profile.d/fireengine.sh
+  log_event "Environment variables configured"
+}
+
+function copy_apache_configs {
+  log_event "Downloading Apache config files from S3"
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/apache/00-base.conf" /etc/httpd/conf.modules.d/00-base.conf
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/apache/00-mpm.conf" /etc/httpd/conf.modules.d/00-mpm.conf
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/apache/01-status.conf" /etc/httpd/conf.modules.d/01-status.conf
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/php/00-proxy.conf" /etc/httpd/conf.modules.d/00-proxy.conf
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/apache/httpd.conf" /etc/httpd/conf/httpd.conf
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/apache/error_reporting.conf" /etc/httpd/conf.d/error_reporting.conf
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/apache/.htpasswd" /etc/httpd/.htpasswd
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/apache/sysconfig" /etc/sysconfig/httpd
+
+  # Remove disabled Apache modules
+  rm -f /etc/httpd/conf.modules.d/00-dav.conf \
+        /etc/httpd/conf.modules.d/00-lua.conf \
+        /etc/httpd/conf.modules.d/00-optional.conf \
+        /etc/httpd/conf.modules.d/01-cgi.conf \
+        /etc/httpd/conf.modules.d/01-status.conf \
+        /etc/httpd/conf.modules.d/10-h2.conf \
+        /etc/httpd/conf.modules.d/10-proxy_h2.conf \
+        /etc/httpd/conf.d/autoindex.conf \
+        /etc/httpd/conf.d/userdir.conf \
+        /etc/httpd/conf.d/welcome.conf
+
+  # Apache vhost config
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/apache/sites/00-fireengine.conf" /etc/httpd/sites.d/00-fireengine.conf
+
+  # Default index pages
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/apache/index.html" /srv/www/default/index.html
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/apache/index.html" /srv/www/fireengine/index.html
+
+  log_event "Apache configs downloaded and deployed"
+}
+
+function set_directory_permissions {
+  log_event "Setting directory ownerships and permissions"
+
+  # Log directories and symlinks
+  chown apache:apache /etc/httpd/logs
+  chown apache:apache /var/log/httpd /var/log/php-fpm
+  chown -R apache:apache "$logs_directory"
+  chown -R apache:apache /var/log/fireengine
+
+  # Web content
+  chown apache:apache /srv/www/default /srv/www/fireengine
+  chown -R apache:apache /srv/www/fireengine
+  find /srv/www/fireengine -type d -exec chmod 755 {} \;
+  find /srv/www/fireengine -type f -exec chmod 644 {} \;
+  log_event "Ownership and permissions applied"
+}
+
+function set_selinux_contexts {
+  log_event "Setting SELinux file contexts"
+  semanage fcontext -a -t httpd_sys_content_t '/srv/www/fireengine(/.*)?'
+  semanage fcontext -a -t httpd_sys_content_t '/srv/www/fireengine/var/cache(/.*)?'
+  semanage fcontext -a -t httpd_sys_rw_content_t '/home/documents(/.*)?'
+  semanage fcontext -a -t httpd_sys_rw_content_t '/var/log/fireengine(/.*)?'
+  semanage fcontext -a -t httpd_sys_rw_content_t '/srv/www/fireengine/echo/applications/der/logs(/.*)?'
+
+  restorecon -Rv /var/log/httpd /var/log/php-fpm "$logs_directory" /srv/www/default /srv/www/fireengine
+  log_event "SELinux contexts applied"
+}
+
+function set_selinux_booleans {
+  log_event "Setting SELinux booleans for Apache"
+  setsebool -P httpd_verify_dns on
+  setsebool -P httpd_use_nfs on
+  setsebool -P httpd_can_network_memcache on
+  setsebool -P httpd_can_network_connect_db on
+  setsebool -P httpd_can_network_connect on
+  setsebool -P httpd_unified on
+  log_event "SELinux booleans set"
+}
+
+function setup_codedeploy_agent_service {
+  systemctl start codedeploy-agent
+  log_event "codedeploy agent service started and enabled"
+}
+
+function copy_php_configs {
+  log_event "Downloading PHP config files from S3"
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/php/40-pecl_extra.ini" /etc/php.d/40-pecl_extra.ini
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/php/99-fireengine.ini" /etc/php.d/99-fireengine.ini
+  log_event "PHP configs downloaded"
+}
+
+function setup_geoip_database {
+  log_event "Downloading GeoIP2 City database from S3"
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/package/GeoIP2-City.mmdb" /var/lib/geoip/GeoIP2-City.mmdb
+  log_event "GeoIP database deployed"
+}
+
+function configure_pdftk_ldconfig {
+  log_event "Downloading pdftk ldconfig config from S3"
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/pdftk/pdftk.ld.so.conf" /etc/ld.so.conf.d/pdftk.conf
+  log_event "pdftk ldconfig configured"
+}
+
+function copy_certificates {
+  certs=(zscaler gdig2 centrica1 centrica2 deissuing1 deissuing2 deroot)
+  for cert in "$${certs[@]}"; do
+    log_event "Downloading certificate $cert.crt from S3"
+    aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/certs/$cert.crt" "/etc/pki/ca-trust/source/anchors/$cert.crt"
+    log_event "Copied certificate: $cert.crt"
+  done
+  update-ca-trust extract
+  log_event "Certificates copied and CA trust updated"
+}
+function setup_apache_service {
+  systemctl enable httpd
+  systemctl start httpd
+  log_event "Apache service started and enabled"
+
+  systemctl restart httpd
+  log_event "Apache service restarted"
+}
+function setup_php_service {
+  systemctl enable php-fpm
+  systemctl start php-fpm
+  log_event "PHP-FPM service started and enabled"
+  systemctl restart php-fpm
+  log_event "PHP-FPM service restarted"
+}
+function configure_cloudwatch_agent {
+  log_event "Configuring CloudWatch Agent"
+
+  local config_path="/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.d/fireengine-config.json"
+
+  aws s3 cp "s3://${s3_bucket}/${s3_prefix}/config/awslogs/cloudwatch-config.json" "$config_path"
+  if [ $? -ne 0 ]; then
+    log_event "Failed to download CloudWatch agent config from S3"
+    exit 1
+  fi
+  log_event "Downloaded CloudWatch config to $config_path"
+
+  /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+    -a fetch-config \
+    -m ec2 \
+    -c file:$config_path \
+    -s
+
+  log_event "CloudWatch agent started with custom config"
+}
+# Run all steps
+create_directories
+configure_environment_variables
+copy_apache_configs
+set_selinux_contexts
+set_selinux_booleans
+set_directory_permissions
+setup_apache_service
+setup_php_service
+setup_codedeploy_agent_service
+copy_php_configs
+setup_geoip_database
+configure_pdftk_ldconfig
+copy_certificates
+configure_cloudwatch_agent
+
+log_event "##########"
+log_event "Finished: $scriptname"
+log_event "##########"

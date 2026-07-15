@@ -1,0 +1,54 @@
+#!/bin/bash
+download_dir=${download_dir}
+logs_directory=${logs_directory}
+aem_software_dir=$download_dir/aem/packages
+s3_bucket=${s3_bucket}
+s3_software_path=${s3_software_path}
+s3_software_location=$s3_bucket/$s3_software_path
+scriptname="$(basename "$0")"
+log_file="$${scriptname%.*}".log
+
+function log_event {
+  echo $1  >> $logs_directory/$log_file
+}
+
+log_event "##########"
+log_event "$(date) - Starting: $scriptname):"
+log_event "##########"
+
+function create_directory {
+  local mkdir_command="mkdir -p $dir"
+
+  log_event "mkdir command: $mkdir_command $aem_software_dir"
+  local result=`$mkdir_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -eq 0 ]; then
+    log_event "Create $aem_software_dir directory successful"
+  else
+    log_event "Create $aem_software_dir directory failed"
+    exit 1
+  fi
+}
+
+function download_aem_files {
+  local command="`command -v aws`"
+  local aws_command="$command s3 cp s3://$s3_software_location/ $aem_software_dir/ --recursive"
+
+  log_event "Download command: $aws_command"
+  local result=`$aws_command 2>&1 >> $logs_directory/$log_file`
+  if [ $? -eq 0 ]; then
+    log_event "Downloading package $s3_software_location/$package successful"
+  else
+    log_event "Downloading package $s3_software_location/$package failed."
+    exit 1
+  fi
+}
+
+log_event "Create directories"
+create_directory
+
+log_event "Downloading AEM Packages"
+download_aem_files
+
+log_event "##########"
+log_event "$(date) - Finished: $scriptname):"
+log_event "##########"
